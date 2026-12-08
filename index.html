@@ -1,294 +1,161 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Character encoding and responsive mobile viewport (prevents pinch-zoom layout shifts) -->
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Health &amp; Fitness Hub</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --ink: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --emerald: #0f766e;
+      --blue: #0284c7;
+    }
 
-  <!-- Android Chrome & iOS Safari PWA / Home Screen full-screen app metadata -->
-  <meta name="theme-color" content="#0f172a" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="NutriTrack" />
-  <title>NutriTrack Local</title>
+    * {
+      box-sizing: border-box;
+    }
 
-  <!-- External Stylesheet -->
-  <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="styles.css" />
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .hub-container {
+      max-width: 720px;
+      width: 100%;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    h1 {
+      margin: 0 0 0.4rem;
+      font-size: 1.75rem;
+    }
+
+    p.subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .app-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      text-decoration: none;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    .app-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
+      border-color: var(--emerald);
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      margin-bottom: 0.75rem;
+      width: fit-content;
+    }
+
+    .tag-monopoly {
+      background: #ccfbf1;
+      color: var(--emerald);
+    }
+
+    .tag-tracker {
+      background: #e0f2fe;
+      color: var(--blue);
+    }
+
+    .app-card h2 {
+      margin: 0 0 0.5rem;
+      font-size: 1.25rem;
+    }
+
+    .app-card p {
+      margin: 0 0 1.25rem;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+
+    .launch-btn {
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: var(--emerald);
+    }
+
+    .app-card.tracker-card:hover {
+      border-color: var(--blue);
+    }
+
+    .app-card.tracker-card .launch-btn {
+      color: var(--blue);
+    }
+  </style>
 </head>
 <body>
+  <div class="hub-container">
+    <header>
+      <h1>Health &amp; Fitness Hub</h1>
+      <p class="subtitle">Select an app to launch</p>
+    </header>
 
-<!-- TOP STICKY HEADER: App Title & Active Date Selector -->
-<header>
-  <h1>NutriTrack</h1>
-  <input type="date" id="activeDate" />
-</header>
+    <div class="app-grid">
+      <!-- App 1: Healthy Living Monopoly -->
+      <a href="./monopoly/index.html" class="app-card">
+        <div>
+          <span class="tag tag-monopoly">Board Game &amp; Rewards</span>
+          <h2>Healthy Living Monopoly</h2>
+          <p>Hard Mode interactive 28-space board, daily Achievement Point dice roller, streak buffs, and reward cash-out ledger.</p>
+        </div>
+        <span class="launch-btn">Open Board &amp; Rules &rarr;</span>
+      </a>
 
-<div class="container">
-
-  <!-- WEEKLY BACKUP REMINDER BANNER: Appears when data hasn't been exported in 7+ days -->
-  <div id="backupBanner" class="banner-warn hidden">
-    <p id="backupBannerText">Weekly reminder: Export a JSON backup to keep your local logs safe.</p>
-    <div style="display:flex; gap:6px;">
-      <button class="btn btn-sm btn-warn" onclick="exportBackup()">Backup</button>
-      <button class="btn btn-sm btn-outline" onclick="snoozeBackupBanner()">Later</button>
+      <!-- App 2: NutriTrack (or update href/title for your second app) -->
+      <a href="./nutritrack/index.html" class="app-card tracker-card">
+        <div>
+          <span class="tag tag-tracker">Daily Log &amp; Macros</span>
+          <h2>NutriTrack</h2>
+          <p>Log daily calories, macros, hydration, custom recipes, barcode scans, and weight history.</p>
+        </div>
+        <span class="launch-btn">Open Tracker &rarr;</span>
+      </a>
     </div>
   </div>
-
-  <!-- ===================================================================== -->
-  <!-- TAB 1: TODAY (Daily Calorie/Water Progress, Hydration & 4 Meal Slots) -->
-  <!-- ===================================================================== -->
-  <div id="tab-today">
-    <!-- Daily Calories, Water, and Macro Totals Card -->
-    <div class="card">
-      <h2>Daily Summary</h2>
-      <div class="grid-2">
-        <div class="stat-box">
-          <div class="stat-val" id="calSummary">0 / 2000</div>
-          <div class="stat-lbl">Calories (kcal)</div>
-          <div class="progress-bar"><div class="progress-fill" id="calBar" style="width:0%"></div></div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="waterSummary" style="color:var(--blue)">0 / 80</div>
-          <div class="stat-lbl">Water (oz)</div>
-          <div class="progress-bar"><div class="progress-fill water" id="waterBar" style="width:0%"></div></div>
-        </div>
-      </div>
-      <div style="display:flex; justify-content:space-around; margin-top:12px; font-size:0.85rem; color:var(--muted);">
-        <span>Protein: <strong id="macroP" style="color:var(--text)">0g</strong></span>
-        <span>Carbs: <strong id="macroC" style="color:var(--text)">0g</strong></span>
-        <span>Fat: <strong id="macroF" style="color:var(--text)">0g</strong></span>
-      </div>
-    </div>
-
-    <!-- Quick Hydration Buttons Card -->
-    <div class="card">
-      <h2>Water Intake</h2>
-      <div class="row" style="margin-bottom:0;">
-        <button class="btn btn-blue" style="flex:1" onclick="addWater(8)">+8 oz</button>
-        <button class="btn btn-blue" style="flex:1" onclick="addWater(36)">+36 oz</button>
-        <button class="btn btn-outline" onclick="addWater(-8)">-8 oz</button>
-        <button class="btn btn-outline" onclick="addWater(-36)">-36</button>
-      </div>
-    </div>
-
-    <!-- Dynamically Rendered Meal Cards (Breakfast, Lunch, Dinner, Snacks) -->
-    <div id="mealSlotsContainer"></div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- TAB 2: FOOD (Quick-Add, Barcode Scanner, Online Search & Recipes)     -->
-  <!-- ===================================================================== -->
-  <div id="tab-search" class="hidden">
-
-    <!-- Target Meal Selector: Determines which meal slot receives newly logged foods -->
-    <div class="card" style="padding:12px 16px;">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-        <label for="targetMealSelect" style="font-size:0.85rem; font-weight:700; color:var(--muted); text-transform:uppercase;">Logging To:</label>
-        <select id="targetMealSelect" style="width:60%;">
-          <option value="Breakfast">Breakfast</option>
-          <option value="Lunch">Lunch</option>
-          <option value="Dinner">Dinner</option>
-          <option value="Snacks">Snacks</option>
-        </select>
-      </div>
-    </div>
-
-    <!-- Quick-Add Card: Log one-off calories & macros without creating a saved recipe -->
-    <div class="card">
-      <h2>Quick-Add Calories & Macros</h2>
-      <div class="row">
-        <input type="text" id="quickName" placeholder="Label (e.g., Restaurant lunch)" style="flex:2" />
-        <input type="number" id="quickCal" placeholder="kcal *" style="flex:1" onkeydown="if(event.key==='Enter') logQuickAdd()" />
-      </div>
-      <div class="row">
-        <input type="number" id="quickP" placeholder="Protein (g)" />
-        <input type="number" id="quickC" placeholder="Carbs (g)" />
-        <input type="number" id="quickF" placeholder="Fat (g)" />
-      </div>
-      <button class="btn" style="width:100%" onclick="logQuickAdd()">Log Quick Entry</button>
-    </div>
-
-    <!-- Camera UPC Barcode Scanner Card (Open Food Facts v2 API) -->
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h2 style="margin:0;">UPC Barcode Scanner</h2>
-        <button class="btn btn-sm btn-blue" id="scanToggleBtn" onclick="toggleBarcodeScanner()">Scan Barcode</button>
-      </div>
-      <div id="scannerContainer" class="scanner-box hidden">
-        <video id="scannerVideo" playsinline muted></video>
-        <div id="scanGuide" class="scan-guide"></div>
-        <div id="fallbackScannerReader"></div>
-      </div>
-      <div id="scanStatus" class="item-meta" style="margin-top:8px;">Point your camera at a product barcode to fetch Open Food Facts nutrition.</div>
-      <div id="scanResult" style="margin-top:8px;"></div>
-    </div>
-
-    <!-- Online Food Database Search Card (Open Food Facts + USDA FoodData Central) -->
-    <div class="card">
-      <h2>Search Online Databases</h2>
-      <div class="row">
-        <select id="dbSource" style="width:42%;">
-          <option value="off">Open Food Facts</option>
-          <option value="usda">USDA Generic</option>
-        </select>
-        <input type="text" id="searchInput" placeholder="e.g., Greek yogurt, chicken..." onkeydown="if(event.key==='Enter') searchOnlineFood()" />
-      </div>
-      <button class="btn" style="width:100%" onclick="searchOnlineFood()">Search Online</button>
-      <div id="searchStatus" class="item-meta" style="margin-top:8px;"></div>
-      <div id="searchResults" style="margin-top:10px;"></div>
-    </div>
-
-    <!-- Saved Custom Recipes List Card -->
-    <div class="card">
-      <h2>My Custom Recipes & Meals</h2>
-      <div id="customFoodList"><div class="item-meta">No custom recipes created yet.</div></div>
-    </div>
-
-    <!-- Custom Recipe Builder Card (Combine Online or Manual Ingredients) -->
-    <div class="card">
-      <h2>Create Custom Food (Combine Ingredients)</h2>
-      <div class="row">
-        <input type="text" id="recipeName" placeholder="Recipe Name (e.g., Protein Smoothie)" />
-        <input type="number" id="recipeServings" value="1" min="0.1" step="0.1" style="width:35%" placeholder="Servings" />
-      </div>
-
-      <!-- Option A: Search Online Foods Directly as Ingredients -->
-      <div class="sub-box">
-        <div class="sub-box-title">Option A: Search Online Ingredient</div>
-        <div class="row">
-          <select id="ingDbSource" style="width:42%;">
-            <option value="off">Open Food Facts</option>
-            <option value="usda">USDA Generic</option>
-          </select>
-          <input type="text" id="ingSearchInput" placeholder="Search ingredient (e.g., oats, whey)..." onkeydown="if(event.key==='Enter') searchRecipeIngredient()" />
-        </div>
-        <button class="btn btn-blue btn-sm" style="width:100%" onclick="searchRecipeIngredient()">Find Ingredient Online</button>
-        <div id="ingSearchStatus" class="item-meta" style="margin-top:6px;"></div>
-        <div id="ingSearchResults" style="margin-top:6px;"></div>
-      </div>
-
-      <!-- Option B: Manual Ingredient Entry -->
-      <div class="sub-box">
-        <div class="sub-box-title">Option B: Manual Ingredient Entry</div>
-        <div class="row">
-          <input type="text" id="ingName" placeholder="Ingredient name" style="flex:2" />
-          <input type="number" id="ingCal" placeholder="kcal" style="flex:1" />
-        </div>
-        <div class="row" style="margin-bottom:0;">
-          <input type="number" id="ingP" placeholder="Protein (g)" />
-          <input type="number" id="ingC" placeholder="Carbs (g)" />
-          <input type="number" id="ingF" placeholder="Fat (g)" />
-          <button class="btn btn-outline" onclick="addIngredientToDraft()">+</button>
-        </div>
-      </div>
-
-      <!-- Draft Ingredient List and Save Button -->
-      <div id="recipeDraftSummary" class="item-meta" style="margin-bottom:6px;"></div>
-      <div id="draftIngredients" style="margin-bottom:10px;"></div>
-      <button class="btn" style="width:100%" onclick="saveCustomRecipe()">Save Custom Food</button>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- TAB 3: HISTORY (Period Averages, Bar Chart, Daily Log & CSV Export)   -->
-  <!-- ===================================================================== -->
-  <div id="tab-history" class="hidden">
-    <!-- Period Averages & CSV Export Card -->
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px;">
-        <h2 style="margin:0;">Historical Averages</h2>
-        <div style="display:flex; gap:6px; align-items:center;">
-          <select id="historyRange" style="width:auto; padding:6px 10px;" onchange="renderHistory()">
-            <option value="7">Last 7 Days</option>
-            <option value="30">Last 30 Days</option>
-            <option value="all">All Logged Days</option>
-          </select>
-          <button class="btn btn-sm btn-blue" onclick="exportHistoryCSV()">Export CSV</button>
-        </div>
-      </div>
-      <div class="grid-3">
-        <div class="stat-box">
-          <div class="stat-val" id="histAvgCal" style="color:var(--accent)">0</div>
-          <div class="stat-lbl">Avg kcal / day</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="histAvgWater" style="color:var(--blue)">0</div>
-          <div class="stat-lbl">Avg Water (oz)</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-val" id="histAvgPro">0g</div>
-          <div class="stat-lbl">Avg Protein</div>
-        </div>
-      </div>
-      <div id="histMacroAvg" class="item-meta" style="text-align:center; margin-top:10px;"></div>
-    </div>
-
-    <!-- Daily Calorie Bar Chart Card -->
-    <div class="card">
-      <h2>Daily Calorie History (vs. Goal)</h2>
-      <canvas id="calorieHistoryChart" width="500" height="170"></canvas>
-      <div class="item-meta" style="margin-top:6px;">Dashed line = daily calorie target. Green = at/under target, Amber = over target.</div>
-    </div>
-
-    <!-- Chronological Daily Breakdown Card -->
-    <div class="card">
-      <h2>Daily Log Breakdown</h2>
-      <div class="item-meta" style="margin-bottom:8px;">Tap any date to inspect or edit that day's entries.</div>
-      <div id="historyList"><div class="item-meta">No historical logs recorded yet.</div></div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- TAB 4: WEIGHT & GOALS (Weight Chart, Targets & JSON Backup/Restore)   -->
-  <!-- ===================================================================== -->
-  <div id="tab-weight" class="hidden">
-    <!-- Weight Input & Trend Line Card -->
-    <div class="card">
-      <h2>Weight Tracker</h2>
-      <div class="row">
-        <input type="number" id="weightInput" step="0.1" placeholder="Weight (lbs)" />
-        <button class="btn" onclick="logWeight()">Log Weight</button>
-      </div>
-      <canvas id="weightChart" width="500" height="160"></canvas>
-      <div id="weightHistory" style="margin-top:12px;"></div>
-    </div>
-
-    <!-- Daily Calorie/Water Targets & Full JSON Backup/Restore Card -->
-    <div class="card">
-      <h2>Daily Targets & Local Backup</h2>
-      <div class="row">
-        <div style="flex:1">
-          <label class="item-meta">Daily Calorie Goal</label>
-          <input type="number" id="goalCal" onchange="saveGoals()" />
-        </div>
-        <div style="flex:1">
-          <label class="item-meta">Daily Water Goal (oz)</label>
-          <input type="number" id="goalWater" onchange="saveGoals()" />
-        </div>
-      </div>
-
-      <div class="row" style="margin-top:12px;">
-        <button class="btn" style="flex:1" onclick="exportBackup()">Export JSON Backup</button>
-        <button class="btn btn-outline" style="flex:1" onclick="triggerImport()">Import JSON Backup</button>
-        <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="importBackup(event)" />
-      </div>
-      <div id="backupStatusMeta" class="item-meta" style="margin-top:6px;"></div>
-    </div>
-  </div>
-
-</div>
-
-<!-- BOTTOM NAVIGATION BAR -->
-<nav class="tab-bar">
-  <button class="tab-btn active" id="nav-today" onclick="switchTab('today')">Today</button>
-  <button class="tab-btn" id="nav-search" onclick="switchTab('search')">Food</button>
-  <button class="tab-btn" id="nav-history" onclick="switchTab('history')">History</button>
-  <button class="tab-btn" id="nav-weight" onclick="switchTab('weight')">Weight & Goals</button>
-</nav>
-
-<!-- External Application Logic -->
-<script src="app.js"></script>
 </body>
 </html>
