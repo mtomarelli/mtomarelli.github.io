@@ -1,78 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- Character encoding and responsive mobile viewport (prevents pinch-zoom layout shifts) -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+  <!-- Android Chrome & iOS Safari PWA / Home Screen full-screen app metadata -->
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="NutriTrack" />
   <title>NutriTrack Local</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #10b981;
-      --accent-dark: #059669;
-      --blue: #38bdf8;
-      --warn: #f59e0b;
-      --danger: #ef4444;
-    }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 84px; }
-    header { background: var(--card); padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
-    header h1 { margin: 0; font-size: 1.15rem; color: var(--accent); }
-    input[type="date"] { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; font-size: 16px; }
-    .container { padding: 14px; max-width: 600px; margin: 0 auto; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-    .card h2 { margin: 0 0 12px 0; font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    .meal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
-    .meal-title { font-size: 0.98rem; font-weight: 700; color: var(--text); }
-    .meal-kcal { font-size: 0.82rem; color: var(--accent); font-weight: 600; margin-left: 6px; }
-    .sub-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
-    .sub-box-title { font-size: 0.82rem; font-weight: 700; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.04em; }
-    .banner-warn { background: rgba(245, 158, 11, 0.14); border: 1px solid var(--warn); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .banner-warn p { margin: 0; font-size: 0.85rem; color: #fde68a; line-height: 1.35; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .stat-box { background: var(--bg); padding: 12px; border-radius: 10px; text-align: center; }
-    .stat-val { font-size: 1.4rem; font-weight: 700; }
-    .stat-lbl { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
-    .progress-bar { height: 10px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-top: 10px; }
-    .progress-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
-    .progress-fill.water { background: var(--blue); }
-    .btn { background: var(--accent); color: #06281e; border: none; padding: 10px 14px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 0.92rem; }
-    .btn:active { opacity: 0.85; }
-    .btn-blue { background: var(--blue); color: #082f49; }
-    .btn-warn { background: var(--warn); color: #1c1917; }
-    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
-    .btn-sm { padding: 6px 10px; font-size: 0.8rem; white-space: nowrap; }
-    .btn-danger { background: var(--danger); color: white; }
-    .row { display: flex; gap: 8px; margin-bottom: 10px; }
-    /* 16px prevents automatic input zooming in iOS Safari */
-    input[type="text"], input[type="number"], select { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 10px; font-size: 16px; }
-    .sub-box input[type="text"], .sub-box input[type="number"], .sub-box select { background: var(--card); }
-    .list-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px; }
-    .list-item:last-child { border-bottom: none; }
-    .item-meta { font-size: 0.8rem; color: var(--muted); }
-    .tab-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 10px 0; z-index: 20; }
-    .tab-btn { background: none; border: none; color: var(--muted); font-size: 0.85rem; font-weight: 600; cursor: pointer; padding: 6px 12px; }
-    .tab-btn.active { color: var(--accent); }
-    .hidden { display: none !important; }
-    canvas { width: 100%; height: 160px; background: var(--bg); border-radius: 10px; margin-top: 10px; }
 
-    /* Scanner Viewport */
-    .scanner-box { position: relative; background: #000; border-radius: 12px; overflow: hidden; margin-top: 10px; border: 1px solid var(--border); }
-    .scanner-box video { width: 100%; max-height: 260px; object-fit: cover; display: block; }
-    .scan-guide { position: absolute; left: 12%; right: 12%; top: 50%; height: 2px; background: var(--accent); box-shadow: 0 0 8px var(--accent); transform: translateY(-50%); pointer-events: none; }
-    #fallbackScannerReader { width: 100%; }
-  </style>
+  <!-- External Stylesheet -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 
+<!-- TOP STICKY HEADER: App Title & Active Date Selector -->
 <header>
   <h1>NutriTrack</h1>
   <input type="date" id="activeDate" />
@@ -80,7 +27,7 @@
 
 <div class="container">
 
-  <!-- WEEKLY BACKUP REMINDER BANNER -->
+  <!-- WEEKLY BACKUP REMINDER BANNER: Appears when data hasn't been exported in 7+ days -->
   <div id="backupBanner" class="banner-warn hidden">
     <p id="backupBannerText">Weekly reminder: Export a JSON backup to keep your local logs safe.</p>
     <div style="display:flex; gap:6px;">
@@ -89,8 +36,11 @@
     </div>
   </div>
 
-  <!-- TAB 1: DAILY DASHBOARD -->
+  <!-- ===================================================================== -->
+  <!-- TAB 1: TODAY (Daily Calorie/Water Progress, Hydration & 4 Meal Slots) -->
+  <!-- ===================================================================== -->
   <div id="tab-today">
+    <!-- Daily Calories, Water, and Macro Totals Card -->
     <div class="card">
       <h2>Daily Summary</h2>
       <div class="grid-2">
@@ -112,25 +62,27 @@
       </div>
     </div>
 
-    <!-- Water Intake -->
+    <!-- Quick Hydration Buttons Card -->
     <div class="card">
       <h2>Water Intake</h2>
       <div class="row" style="margin-bottom:0;">
+        <button class="btn btn-blue" style="flex:1" onclick="addWater(8)">+8 oz</button>
         <button class="btn btn-blue" style="flex:1" onclick="addWater(16)">+16 oz</button>
         <button class="btn btn-blue" style="flex:1" onclick="addWater(24)">+24 oz</button>
-        <button class="btn btn-blue" style="flex:1" onclick="addWater(36)">+36 oz</button>
-        <button class="btn btn-outline" onclick="addWater(-4)">-4</button>
+        <button class="btn btn-outline" onclick="addWater(-8)">-8</button>
       </div>
     </div>
 
-    <!-- Meal Slots Container (Breakfast, Lunch, Dinner, Snacks) -->
+    <!-- Dynamically Rendered Meal Cards (Breakfast, Lunch, Dinner, Snacks) -->
     <div id="mealSlotsContainer"></div>
   </div>
 
-  <!-- TAB 2: QUICK-ADD, BARCODE SCANNER, ONLINE SEARCH & CUSTOM RECIPES -->
+  <!-- ===================================================================== -->
+  <!-- TAB 2: FOOD (Quick-Add, Barcode Scanner, Online Search & Recipes)     -->
+  <!-- ===================================================================== -->
   <div id="tab-search" class="hidden">
 
-    <!-- Active Target Meal Selector -->
+    <!-- Target Meal Selector: Determines which meal slot receives newly logged foods -->
     <div class="card" style="padding:12px 16px;">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
         <label for="targetMealSelect" style="font-size:0.85rem; font-weight:700; color:var(--muted); text-transform:uppercase;">Logging To:</label>
@@ -143,7 +95,7 @@
       </div>
     </div>
 
-    <!-- Quick-Add Calories & Macros -->
+    <!-- Quick-Add Card: Log one-off calories & macros without creating a saved recipe -->
     <div class="card">
       <h2>Quick-Add Calories & Macros</h2>
       <div class="row">
@@ -158,7 +110,7 @@
       <button class="btn" style="width:100%" onclick="logQuickAdd()">Log Quick Entry</button>
     </div>
 
-    <!-- Camera UPC Barcode Scanner -->
+    <!-- Camera UPC Barcode Scanner Card (Open Food Facts v2 API) -->
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <h2 style="margin:0;">UPC Barcode Scanner</h2>
@@ -173,7 +125,7 @@
       <div id="scanResult" style="margin-top:8px;"></div>
     </div>
 
-    <!-- Online Food Search -->
+    <!-- Online Food Database Search Card (Open Food Facts + USDA FoodData Central) -->
     <div class="card">
       <h2>Search Online Databases</h2>
       <div class="row">
@@ -188,13 +140,13 @@
       <div id="searchResults" style="margin-top:10px;"></div>
     </div>
 
-    <!-- Saved Custom Foods -->
+    <!-- Saved Custom Recipes List Card -->
     <div class="card">
       <h2>My Custom Recipes & Meals</h2>
       <div id="customFoodList"><div class="item-meta">No custom recipes created yet.</div></div>
     </div>
 
-    <!-- Custom Food / Ingredient Combiner with Online Ingredient Search -->
+    <!-- Custom Recipe Builder Card (Combine Online or Manual Ingredients) -->
     <div class="card">
       <h2>Create Custom Food (Combine Ingredients)</h2>
       <div class="row">
@@ -202,7 +154,7 @@
         <input type="number" id="recipeServings" value="1" min="0.1" step="0.1" style="width:35%" placeholder="Servings" />
       </div>
 
-      <!-- Search Online Foods Directly as Ingredients -->
+      <!-- Option A: Search Online Foods Directly as Ingredients -->
       <div class="sub-box">
         <div class="sub-box-title">Option A: Search Online Ingredient</div>
         <div class="row">
@@ -217,7 +169,7 @@
         <div id="ingSearchResults" style="margin-top:6px;"></div>
       </div>
 
-      <!-- Manual Ingredient Entry -->
+      <!-- Option B: Manual Ingredient Entry -->
       <div class="sub-box">
         <div class="sub-box-title">Option B: Manual Ingredient Entry</div>
         <div class="row">
@@ -232,14 +184,67 @@
         </div>
       </div>
 
+      <!-- Draft Ingredient List and Save Button -->
       <div id="recipeDraftSummary" class="item-meta" style="margin-bottom:6px;"></div>
       <div id="draftIngredients" style="margin-bottom:10px;"></div>
       <button class="btn" style="width:100%" onclick="saveCustomRecipe()">Save Custom Food</button>
     </div>
   </div>
 
-  <!-- TAB 3: WEIGHT TRACKING & GOALS -->
+  <!-- ===================================================================== -->
+  <!-- TAB 3: HISTORY (Period Averages, Bar Chart, Daily Log & CSV Export)   -->
+  <!-- ===================================================================== -->
+  <div id="tab-history" class="hidden">
+    <!-- Period Averages & CSV Export Card -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px;">
+        <h2 style="margin:0;">Historical Averages</h2>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <select id="historyRange" style="width:auto; padding:6px 10px;" onchange="renderHistory()">
+            <option value="7">Last 7 Days</option>
+            <option value="30">Last 30 Days</option>
+            <option value="all">All Logged Days</option>
+          </select>
+          <button class="btn btn-sm btn-blue" onclick="exportHistoryCSV()">Export CSV</button>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="stat-box">
+          <div class="stat-val" id="histAvgCal" style="color:var(--accent)">0</div>
+          <div class="stat-lbl">Avg kcal / day</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="histAvgWater" style="color:var(--blue)">0</div>
+          <div class="stat-lbl">Avg Water (oz)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="histAvgPro">0g</div>
+          <div class="stat-lbl">Avg Protein</div>
+        </div>
+      </div>
+      <div id="histMacroAvg" class="item-meta" style="text-align:center; margin-top:10px;"></div>
+    </div>
+
+    <!-- Daily Calorie Bar Chart Card -->
+    <div class="card">
+      <h2>Daily Calorie History (vs. Goal)</h2>
+      <canvas id="calorieHistoryChart" width="500" height="170"></canvas>
+      <div class="item-meta" style="margin-top:6px;">Dashed line = daily calorie target. Green = at/under target, Amber = over target.</div>
+    </div>
+
+    <!-- Chronological Daily Breakdown Card -->
+    <div class="card">
+      <h2>Daily Log Breakdown</h2>
+      <div class="item-meta" style="margin-bottom:8px;">Tap any date to inspect or edit that day's entries.</div>
+      <div id="historyList"><div class="item-meta">No historical logs recorded yet.</div></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 4: WEIGHT & GOALS (Weight Chart, Targets & JSON Backup/Restore)   -->
+  <!-- ===================================================================== -->
   <div id="tab-weight" class="hidden">
+    <!-- Weight Input & Trend Line Card -->
     <div class="card">
       <h2>Weight Tracker</h2>
       <div class="row">
@@ -250,6 +255,7 @@
       <div id="weightHistory" style="margin-top:12px;"></div>
     </div>
 
+    <!-- Daily Calorie/Water Targets & Full JSON Backup/Restore Card -->
     <div class="card">
       <h2>Daily Targets & Local Backup</h2>
       <div class="row">
@@ -274,725 +280,15 @@
 
 </div>
 
+<!-- BOTTOM NAVIGATION BAR -->
 <nav class="tab-bar">
   <button class="tab-btn active" id="nav-today" onclick="switchTab('today')">Today</button>
-  <button class="tab-btn" id="nav-search" onclick="switchTab('search')">Food & Recipes</button>
+  <button class="tab-btn" id="nav-search" onclick="switchTab('search')">Food</button>
+  <button class="tab-btn" id="nav-history" onclick="switchTab('history')">History</button>
   <button class="tab-btn" id="nav-weight" onclick="switchTab('weight')">Weight & Goals</button>
 </nav>
 
-<script>
-  const STORAGE_KEY = 'nutritrack_local_v1';
-  const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-  const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
-
-  let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
-    goals: { calories: 2000, water: 80 },
-    logs: {},
-    customFoods: [],
-    weights: [],
-    lastBackup: null,
-    bannerSnoozedUntil: 0
-  };
-
-  let draftIngredients = [];
-  let scannerActive = false;
-  let mediaStream = null;
-  let scanLoopTimer = null;
-  let html5QrInstance = null;
-
-  const dateInput = document.getElementById('activeDate');
-  dateInput.value = new Date().toISOString().split('T')[0];
-  dateInput.addEventListener('change', renderAll);
-
-  // Default target meal based on time of day
-  function setDefaultMealByTime() {
-    const hr = new Date().getHours();
-    const sel = document.getElementById('targetMealSelect');
-    if (hr < 11) sel.value = 'Breakfast';
-    else if (hr < 15) sel.value = 'Lunch';
-    else if (hr < 21) sel.value = 'Dinner';
-    else sel.value = 'Snacks';
-  }
-  setDefaultMealByTime();
-
-  function saveState() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    renderAll();
-  }
-
-  function getDayLog(dateStr) {
-    if (!state.logs[dateStr]) state.logs[dateStr] = { water: 0, foods: [] };
-    return state.logs[dateStr];
-  }
-
-  function getYesterdayDateStr(dateStr) {
-    const parts = dateStr.split('-').map(Number);
-    const d = new Date(parts[0], parts[1] - 1, parts[2]);
-    d.setDate(d.getDate() - 1);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd}`;
-  }
-
-  function switchTab(tab, preselectedMeal) {
-    if (tab !== 'search' && scannerActive) stopBarcodeScanner();
-    if (preselectedMeal && MEAL_SLOTS.includes(preselectedMeal)) {
-      document.getElementById('targetMealSelect').value = preselectedMeal;
-    }
-    ['today', 'search', 'weight'].forEach(t => {
-      document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
-      document.getElementById(`nav-${t}`).classList.toggle('active', t === tab);
-    });
-    if (tab === 'weight') drawWeightChart();
-  }
-
-  // WEEKLY BACKUP REMINDER CHECK
-  function checkBackupReminder() {
-    const banner = document.getElementById('backupBanner');
-    const text = document.getElementById('backupBannerText');
-    const now = Date.now();
-    const hasData = Object.keys(state.logs).length > 0 || state.weights.length > 0 || state.customFoods.length > 0;
-
-    if (!hasData || (state.bannerSnoozedUntil && now < state.bannerSnoozedUntil)) {
-      banner.classList.add('hidden');
-      return;
-    }
-
-    if (!state.lastBackup) {
-      text.textContent = 'Backup reminder: You have not exported a local JSON backup yet.';
-      banner.classList.remove('hidden');
-    } else if (now - state.lastBackup >= SEVEN_DAYS_MS) {
-      const daysAgo = Math.floor((now - state.lastBackup) / (24 * 60 * 60 * 1000));
-      text.textContent = `Weekly reminder: Last backup was ${daysAgo} day${daysAgo === 1 ? '' : 's'} ago.`;
-      banner.classList.remove('hidden');
-    } else {
-      banner.classList.add('hidden');
-    }
-  }
-
-  function snoozeBackupBanner() {
-    state.bannerSnoozedUntil = Date.now() + (24 * 60 * 60 * 1000);
-    saveState();
-  }
-
-  // EXPORT & IMPORT JSON BACKUP
-  function exportBackup() {
-    state.lastBackup = Date.now();
-    state.bannerSnoozedUntil = 0;
-    saveState();
-
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `nutritrack-backup-${dateInput.value}.json`;
-    a.click();
-  }
-
-  function triggerImport() {
-    document.getElementById('importFileInput').click();
-  }
-
-  function importBackup(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      try {
-        const imported = JSON.parse(e.target.result);
-        if (typeof imported !== 'object' || !imported.goals || !imported.logs || !Array.isArray(imported.weights)) {
-          alert('Invalid backup file format. Please select a valid NutriTrack JSON export.');
-          return;
-        }
-        if (!confirm('Restore data from this backup? This will replace your current on-device logs with the imported file.')) return;
-
-        state = {
-          goals: imported.goals || { calories: 2000, water: 80 },
-          logs: imported.logs || {},
-          customFoods: Array.isArray(imported.customFoods) ? imported.customFoods : [],
-          weights: Array.isArray(imported.weights) ? imported.weights : [],
-          lastBackup: Date.now(),
-          bannerSnoozedUntil: 0
-        };
-        saveState();
-        drawWeightChart();
-        alert('Backup restored successfully.');
-      } catch (err) {
-        alert('Could not read JSON file. Make sure the file is not corrupted.');
-      } finally {
-        event.target.value = '';
-      }
-    };
-    reader.readAsText(file);
-  }
-
-  // WATER TRACKING
-  function addWater(oz) {
-    const day = getDayLog(dateInput.value);
-    day.water = Math.max(0, day.water + oz);
-    saveState();
-  }
-
-  // QUICK-ADD CALORIES & MACROS
-  function logQuickAdd() {
-    const calRaw = document.getElementById('quickCal').value;
-    const cal = parseFloat(calRaw);
-    if (calRaw === '' || isNaN(cal) || cal < 0) {
-      alert('Enter a valid calorie amount (0 or higher).');
-      return;
-    }
-
-    const name = document.getElementById('quickName').value.trim() || 'Quick Entry';
-    const p = Math.round(parseFloat(document.getElementById('quickP').value) || 0);
-    const c = Math.round(parseFloat(document.getElementById('quickC').value) || 0);
-    const f = Math.round(parseFloat(document.getElementById('quickF').value) || 0);
-    const selectedMeal = document.getElementById('targetMealSelect').value || 'Breakfast';
-
-    const day = getDayLog(dateInput.value);
-    day.foods.push({
-      meal: selectedMeal,
-      name,
-      calories: Math.round(cal),
-      p,
-      c,
-      f
-    });
-
-    ['quickName', 'quickCal', 'quickP', 'quickC', 'quickF'].forEach(id => {
-      document.getElementById(id).value = '';
-    });
-
-    saveState();
-    switchTab('today');
-  }
-
-  // COPY YESTERDAY'S MEAL
-  function copyYesterdayMeal(mealName) {
-    const yDate = getYesterdayDateStr(dateInput.value);
-    const yLog = state.logs[yDate];
-    if (!yLog || !Array.isArray(yLog.foods)) {
-      alert(`No foods logged yesterday (${yDate}).`);
-      return;
-    }
-    const itemsToCopy = yLog.foods.filter(f => (f.meal || 'Snacks') === mealName);
-    if (itemsToCopy.length === 0) {
-      alert(`No ${mealName} items found on ${yDate}.`);
-      return;
-    }
-    const todayLog = getDayLog(dateInput.value);
-    itemsToCopy.forEach(item => {
-      todayLog.foods.push({ ...item, meal: mealName });
-    });
-    saveState();
-  }
-
-  // SHARED ONLINE DATABASE QUERY HELPER
-  async function queryFoodDatabases(query, source) {
-    if (source === 'off') {
-      const res = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=10`);
-      const data = await res.json();
-      return (data.products || []).filter(p => p.product_name && p.nutriments).map(p => ({
-        name: `${p.product_name}${p.brands ? ' (' + p.brands + ')' : ''}`,
-        serving: p.serving_size || '100g',
-        calories: Math.round(p.nutriments['energy-kcal_serving'] || p.nutriments['energy-kcal_100g'] || 0),
-        p: Math.round(p.nutriments.proteins_serving || p.nutriments.proteins_100g || 0),
-        c: Math.round(p.nutriments.carbohydrates_serving || p.nutriments.carbohydrates_100g || 0),
-        f: Math.round(p.nutriments.fat_serving || p.nutriments.fat_100g || 0)
-      }));
-    } else {
-      const res = await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(query)}&pageSize=10&api_key=DEMO_KEY`);
-      const data = await res.json();
-      return (data.foods || []).map(f => {
-        const getN = (num) => Math.round((f.foodNutrients.find(n => n.nutrientNumber === num) || {}).value || 0);
-        return {
-          name: f.description,
-          serving: '100g',
-          calories: getN('208'),
-          p: getN('203'),
-          c: getN('205'),
-          f: getN('204')
-        };
-      });
-    }
-  }
-
-  // CAMERA UPC BARCODE SCANNER
-  async function toggleBarcodeScanner() {
-    if (scannerActive) {
-      stopBarcodeScanner();
-    } else {
-      await startBarcodeScanner();
-    }
-  }
-
-  async function startBarcodeScanner() {
-    const status = document.getElementById('scanStatus');
-    const container = document.getElementById('scannerContainer');
-    const btn = document.getElementById('scanToggleBtn');
-    const videoEl = document.getElementById('scannerVideo');
-    const guideEl = document.getElementById('scanGuide');
-    const fallbackEl = document.getElementById('fallbackScannerReader');
-
-    if (!window.isSecureContext) {
-      status.textContent = 'Camera access requires HTTPS (host on GitHub Pages/Netlify) or localhost.';
-      return;
-    }
-
-    container.classList.remove('hidden');
-    btn.textContent = 'Stop Camera';
-    btn.classList.remove('btn-blue');
-    btn.classList.add('btn-danger');
-    scannerActive = true;
-    status.textContent = 'Starting rear camera...';
-
-    if ('BarcodeDetector' in window) {
-      try {
-        videoEl.classList.remove('hidden');
-        guideEl.classList.remove('hidden');
-        fallbackEl.innerHTML = '';
-
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
-          audio: false
-        });
-        videoEl.srcObject = mediaStream;
-        await videoEl.play();
-
-        const detector = new BarcodeDetector({
-          formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128']
-        });
-        status.textContent = 'Scanning... Align UPC barcode inside the frame.';
-
-        const detectFrame = async () => {
-          if (!scannerActive) return;
-          try {
-            const barcodes = await detector.detect(videoEl);
-            if (barcodes.length > 0 && barcodes[0].rawValue) {
-              const code = barcodes[0].rawValue.trim();
-              stopBarcodeScanner();
-              await lookupBarcodeProduct(code);
-              return;
-            }
-          } catch (_) {}
-          scanLoopTimer = setTimeout(detectFrame, 250);
-        };
-        detectFrame();
-        return;
-      } catch (err) {
-        stopBarcodeScanner();
-        status.textContent = 'Camera permission denied or unavailable.';
-        return;
-      }
-    }
-
-    // Fallback for iOS Safari
-    videoEl.classList.add('hidden');
-    guideEl.classList.add('hidden');
-    status.textContent = 'Loading iOS barcode scanner...';
-
-    try {
-      if (!window.Html5Qrcode) {
-        await new Promise((resolve, reject) => {
-          const s = document.createElement('script');
-          s.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
-          s.onload = resolve;
-          s.onerror = reject;
-          document.head.appendChild(s);
-        });
-      }
-      html5QrInstance = new Html5Qrcode('fallbackScannerReader');
-      await html5QrInstance.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 250, height: 120 } },
-        async (decodedText) => {
-          const code = decodedText.trim();
-          await stopBarcodeScanner();
-          await lookupBarcodeProduct(code);
-        },
-        () => {}
-      );
-      status.textContent = 'Scanning... Align UPC barcode inside the box.';
-    } catch (err) {
-      stopBarcodeScanner();
-      status.textContent = 'Could not start camera scanner on this browser.';
-    }
-  }
-
-  async function stopBarcodeScanner() {
-    scannerActive = false;
-    if (scanLoopTimer) {
-      clearTimeout(scanLoopTimer);
-      scanLoopTimer = null;
-    }
-    if (mediaStream) {
-      mediaStream.getTracks().forEach(t => t.stop());
-      mediaStream = null;
-    }
-    const videoEl = document.getElementById('scannerVideo');
-    if (videoEl) videoEl.srcObject = null;
-
-    if (html5QrInstance) {
-      try {
-        await html5QrInstance.stop();
-        html5QrInstance.clear();
-      } catch (_) {}
-      html5QrInstance = null;
-    }
-
-    document.getElementById('scannerContainer').classList.add('hidden');
-    const btn = document.getElementById('scanToggleBtn');
-    btn.textContent = 'Scan Barcode';
-    btn.classList.remove('btn-danger');
-    btn.classList.add('btn-blue');
-  }
-
-  async function lookupBarcodeProduct(barcode) {
-    const status = document.getElementById('scanStatus');
-    const resultDiv = document.getElementById('scanResult');
-    status.textContent = `Scanned UPC ${barcode}. Fetching Open Food Facts...`;
-    resultDiv.innerHTML = '';
-
-    try {
-      const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json`);
-      const data = await res.json();
-
-      if (data.status !== 1 || !data.product) {
-        status.textContent = `Barcode ${barcode} was not found in Open Food Facts.`;
-        return;
-      }
-
-      const p = data.product;
-      const n = p.nutriments || {};
-      const item = {
-        name: `${p.product_name || 'Scanned Item'}${p.brands ? ' (' + p.brands + ')' : ''}`,
-        serving: p.serving_size || '100g',
-        calories: Math.round(n['energy-kcal_serving'] || n['energy-kcal_100g'] || 0),
-        p: Math.round(n.proteins_serving || n.proteins_100g || 0),
-        c: Math.round(n.carbohydrates_serving || n.carbohydrates_100g || 0),
-        f: Math.round(n.fat_serving || n.fat_100g || 0)
-      };
-
-      status.textContent = `Matched UPC ${barcode}:`;
-      const row = document.createElement('div');
-      row.className = 'list-item';
-      row.innerHTML = `
-        <div>
-          <div><strong>${item.name}</strong></div>
-          <div class="item-meta">${item.serving} • ${item.calories} kcal | P: ${item.p}g C: ${item.c}g F: ${item.f}g</div>
-        </div>
-        <div style="display:flex; gap:6px;">
-          <button class="btn btn-sm btn-outline" onclick='addScannedToRecipe(${JSON.stringify(item).replace(/'/g, "&apos;")})'>+ Recipe</button>
-          <button class="btn btn-sm" onclick='logFoodItem(${JSON.stringify(item).replace(/'/g, "&apos;")})'>Log</button>
-        </div>
-      `;
-      resultDiv.appendChild(row);
-    } catch (err) {
-      status.textContent = `Error looking up barcode ${barcode}. Check your internet connection.`;
-    }
-  }
-
-  function addScannedToRecipe(item) {
-    addOnlineFoodAsIngredient(item);
-    document.getElementById('recipeName').scrollIntoView({ behavior: 'smooth' });
-  }
-
-  // ONLINE FOOD SEARCH (DIRECT DAILY LOG)
-  async function searchOnlineFood() {
-    const query = document.getElementById('searchInput').value.trim();
-    const source = document.getElementById('dbSource').value;
-    const status = document.getElementById('searchStatus');
-    const resultsDiv = document.getElementById('searchResults');
-    if (!query) return;
-
-    status.textContent = 'Searching online database...';
-    resultsDiv.innerHTML = '';
-
-    try {
-      const items = await queryFoodDatabases(query, source);
-      status.textContent = items.length ? `Found ${items.length} results:` : 'No matching items found.';
-      items.forEach(item => {
-        const row = document.createElement('div');
-        row.className = 'list-item';
-        row.innerHTML = `
-          <div>
-            <div><strong>${item.name}</strong></div>
-            <div class="item-meta">${item.serving} • ${item.calories} kcal | P: ${item.p}g C: ${item.c}g F: ${item.f}g</div>
-          </div>
-          <button class="btn btn-sm" onclick='logFoodItem(${JSON.stringify(item).replace(/'/g, "&apos;")})'>Log</button>
-        `;
-        resultsDiv.appendChild(row);
-      });
-    } catch (err) {
-      status.textContent = 'Network error or rate limit reached. Try again shortly.';
-    }
-  }
-
-  function logFoodItem(item) {
-    const selectedMeal = document.getElementById('targetMealSelect').value || 'Breakfast';
-    const qty = parseFloat(prompt(`Servings of "${item.name}" (${item.calories} kcal/serving) for ${selectedMeal}:`, '1'));
-    if (!qty || qty <= 0) return;
-
-    const day = getDayLog(dateInput.value);
-    day.foods.push({
-      meal: selectedMeal,
-      name: `${item.name} (x${qty})`,
-      calories: Math.round(item.calories * qty),
-      p: Math.round(item.p * qty),
-      c: Math.round(item.c * qty),
-      f: Math.round(item.f * qty)
-    });
-    saveState();
-    switchTab('today');
-  }
-
-  function removeFood(idx) {
-    getDayLog(dateInput.value).foods.splice(idx, 1);
-    saveState();
-  }
-
-  // CUSTOM FOOD / INGREDIENT COMBINER (ONLINE SEARCH + MANUAL)
-  async function searchRecipeIngredient() {
-    const query = document.getElementById('ingSearchInput').value.trim();
-    const source = document.getElementById('ingDbSource').value;
-    const status = document.getElementById('ingSearchStatus');
-    const resultsDiv = document.getElementById('ingSearchResults');
-    if (!query) return;
-
-    status.textContent = 'Searching ingredients...';
-    resultsDiv.innerHTML = '';
-
-    try {
-      const items = await queryFoodDatabases(query, source);
-      status.textContent = items.length ? 'Tap + Add to scale and include in recipe:' : 'No matching ingredients found.';
-      items.slice(0, 6).forEach(item => {
-        const row = document.createElement('div');
-        row.className = 'list-item';
-        row.innerHTML = `
-          <div>
-            <div style="font-size:0.88rem;"><strong>${item.name}</strong></div>
-            <div class="item-meta">${item.serving} • ${item.calories} kcal | P:${item.p}g C:${item.c}g F:${item.f}g</div>
-          </div>
-          <button class="btn btn-sm btn-blue" onclick='addOnlineFoodAsIngredient(${JSON.stringify(item).replace(/'/g, "&apos;")})'>+ Add</button>
-        `;
-        resultsDiv.appendChild(row);
-      });
-    } catch (err) {
-      status.textContent = 'Network error or rate limit reached. Try again shortly.';
-    }
-  }
-
-  function addOnlineFoodAsIngredient(item) {
-    const qty = parseFloat(prompt(`How many servings (${item.serving} each) of "${item.name}" are in the full recipe?`, '1'));
-    if (!qty || qty <= 0) return;
-
-    draftIngredients.push({
-      name: `${item.name} (${qty} x ${item.serving})`,
-      cal: Math.round(item.calories * qty),
-      p: Math.round(item.p * qty),
-      c: Math.round(item.c * qty),
-      f: Math.round(item.f * qty)
-    });
-    renderDraftIngredients();
-  }
-
-  function addIngredientToDraft() {
-    const name = document.getElementById('ingName').value.trim();
-    const cal = parseFloat(document.getElementById('ingCal').value) || 0;
-    const p = parseFloat(document.getElementById('ingP').value) || 0;
-    const c = parseFloat(document.getElementById('ingC').value) || 0;
-    const f = parseFloat(document.getElementById('ingF').value) || 0;
-    if (!name) return;
-
-    draftIngredients.push({ name, cal, p, c, f });
-    ['ingName', 'ingCal', 'ingP', 'ingC', 'ingF'].forEach(id => document.getElementById(id).value = '');
-    renderDraftIngredients();
-  }
-
-  function renderDraftIngredients() {
-    const div = document.getElementById('draftIngredients');
-    const summary = document.getElementById('recipeDraftSummary');
-
-    if (draftIngredients.length === 0) {
-      summary.textContent = '';
-      div.innerHTML = '';
-      return;
-    }
-
-    const totals = draftIngredients.reduce((acc, cur) => ({
-      cal: acc.cal + cur.cal, p: acc.p + cur.p, c: acc.c + cur.c, f: acc.f + cur.f
-    }), { cal: 0, p: 0, c: 0, f: 0 });
-
-    summary.textContent = `Batch Total: ${totals.cal} kcal | P: ${totals.p}g C: ${totals.c}g F: ${totals.f}g`;
-    div.innerHTML = draftIngredients.map((ing, i) => `
-      <div class="list-item">
-        <span class="item-meta">${ing.name} — ${ing.cal} kcal (P:${ing.p}g C:${ing.c}g F:${ing.f}g)</span>
-        <button class="btn btn-sm btn-danger" onclick="draftIngredients.splice(${i},1);renderDraftIngredients()">×</button>
-      </div>
-    `).join('');
-  }
-
-  function saveCustomRecipe() {
-    const name = document.getElementById('recipeName').value.trim();
-    const servings = parseFloat(document.getElementById('recipeServings').value) || 1;
-    if (!name || draftIngredients.length === 0) return alert('Enter a recipe name and at least one ingredient.');
-
-    const totals = draftIngredients.reduce((acc, cur) => ({
-      cal: acc.cal + cur.cal, p: acc.p + cur.p, c: acc.c + cur.c, f: acc.f + cur.f
-    }), { cal: 0, p: 0, c: 0, f: 0 });
-
-    state.customFoods.push({
-      name,
-      serving: `1/${servings} recipe`,
-      calories: Math.round(totals.cal / servings),
-      p: Math.round(totals.p / servings),
-      c: Math.round(totals.c / servings),
-      f: Math.round(totals.f / servings),
-      ingredients: draftIngredients.map(i => i.name).join(', ')
-    });
-
-    draftIngredients = [];
-    document.getElementById('recipeName').value = '';
-    document.getElementById('ingSearchInput').value = '';
-    document.getElementById('ingSearchResults').innerHTML = '';
-    document.getElementById('ingSearchStatus').textContent = '';
-    renderDraftIngredients();
-    saveState();
-  }
-
-  function deleteCustomRecipe(idx) {
-    if (!confirm(`Delete custom recipe "${state.customFoods[idx].name}"?`)) return;
-    state.customFoods.splice(idx, 1);
-    saveState();
-  }
-
-  // WEIGHT TRACKING
-  function logWeight() {
-    const w = parseFloat(document.getElementById('weightInput').value);
-    if (!w || w <= 0) return;
-    const d = dateInput.value;
-    const existingIdx = state.weights.findIndex(entry => entry.date === d);
-    if (existingIdx >= 0) state.weights[existingIdx].weight = w;
-    else state.weights.push({ date: d, weight: w });
-    state.weights.sort((a, b) => a.date.localeCompare(b.date));
-    document.getElementById('weightInput').value = '';
-    saveState();
-    drawWeightChart();
-  }
-
-  function drawWeightChart() {
-    const canvas = document.getElementById('weightChart');
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (state.weights.length < 2) {
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '14px sans-serif';
-      ctx.fillText('Log at least 2 weights to view trend line.', 20, 85);
-      return;
-    }
-    const vals = state.weights.map(w => w.weight);
-    const min = Math.min(...vals) - 2;
-    const max = Math.max(...vals) + 2;
-    const pad = 24;
-
-    ctx.strokeStyle = '#10b981';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    state.weights.forEach((pt, idx) => {
-      const x = pad + (idx / (state.weights.length - 1)) * (canvas.width - pad * 2);
-      const y = canvas.height - pad - ((pt.weight - min) / (max - min)) * (canvas.height - pad * 2);
-      idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-  }
-
-  function saveGoals() {
-    state.goals.calories = parseInt(document.getElementById('goalCal').value) || 2000;
-    state.goals.water = parseInt(document.getElementById('goalWater').value) || 80;
-    saveState();
-  }
-
-  function renderAll() {
-    checkBackupReminder();
-
-    const day = getDayLog(dateInput.value);
-    const totals = day.foods.reduce((a, f) => ({ cal: a.cal + f.calories, p: a.p + f.p, c: a.c + f.c, f: a.f + f.f }), { cal: 0, p: 0, c: 0, f: 0 });
-
-    document.getElementById('calSummary').textContent = `${totals.cal} / ${state.goals.calories}`;
-    document.getElementById('calBar').style.width = `${Math.min(100, (totals.cal / state.goals.calories) * 100)}%`;
-    document.getElementById('waterSummary').textContent = `${day.water} / ${state.goals.water}`;
-    document.getElementById('waterBar').style.width = `${Math.min(100, (day.water / state.goals.water) * 100)}%`;
-    document.getElementById('macroP').textContent = `${totals.p}g`;
-    document.getElementById('macroC').textContent = `${totals.c}g`;
-    document.getElementById('macroF').textContent = `${totals.f}g`;
-
-    document.getElementById('goalCal').value = state.goals.calories;
-    document.getElementById('goalWater').value = state.goals.water;
-
-    const backupMeta = document.getElementById('backupStatusMeta');
-    backupMeta.textContent = state.lastBackup
-      ? `Last exported: ${new Date(state.lastBackup).toLocaleDateString()} at ${new Date(state.lastBackup).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-      : 'No backup exported yet.';
-
-    // Render 4 Meal Slot Cards
-    const mealsContainer = document.getElementById('mealSlotsContainer');
-    mealsContainer.innerHTML = MEAL_SLOTS.map(meal => {
-      const mealItems = day.foods
-        .map((f, globalIdx) => ({ ...f, globalIdx }))
-        .filter(f => (f.meal || 'Snacks') === meal);
-
-      const mealCal = mealItems.reduce((sum, item) => sum + item.calories, 0);
-
-      const itemsHtml = mealItems.length
-        ? mealItems.map(item => `
-            <div class="list-item">
-              <div>
-                <div><strong>${item.name}</strong></div>
-                <div class="item-meta">${item.calories} kcal • P: ${item.p}g C: ${item.c}g F: ${item.f}g</div>
-              </div>
-              <button class="btn btn-sm btn-danger" onclick="removeFood(${item.globalIdx})">×</button>
-            </div>
-          `).join('')
-        : `<div class="item-meta">No ${meal.toLowerCase()} items logged.</div>`;
-
-      return `
-        <div class="card">
-          <div class="meal-header">
-            <div>
-              <span class="meal-title">${meal}</span>
-              <span class="meal-kcal">${mealCal} kcal</span>
-            </div>
-            <div style="display:flex; gap:6px;">
-              <button class="btn btn-sm btn-outline" onclick="copyYesterdayMeal('${meal}')">Copy Yesterday</button>
-              <button class="btn btn-sm" onclick="switchTab('search', '${meal}')">+ Add</button>
-            </div>
-          </div>
-          ${itemsHtml}
-        </div>
-      `;
-    }).join('');
-
-    const customList = document.getElementById('customFoodList');
-    customList.innerHTML = state.customFoods.length ? state.customFoods.map((cf, idx) => `
-      <div class="list-item">
-        <div>
-          <div><strong>${cf.name}</strong></div>
-          <div class="item-meta">${cf.calories} kcal/serving • (${cf.ingredients})</div>
-        </div>
-        <div style="display:flex; gap:6px;">
-          <button class="btn btn-sm" onclick='logFoodItem(${JSON.stringify(cf).replace(/'/g, "&apos;")})'>Log</button>
-          <button class="btn btn-sm btn-danger" onclick="deleteCustomRecipe(${idx})">×</button>
-        </div>
-      </div>
-    `).join('') : '<div class="item-meta">No custom recipes created yet.</div>';
-
-    const wHist = document.getElementById('weightHistory');
-    wHist.innerHTML = [...state.weights].reverse().slice(0, 7).map(w => `
-      <div class="list-item"><span>${w.date}</span><strong>${w.weight} lbs</strong></div>
-    `).join('');
-  }
-
-  renderAll();
-</script>
+<!-- External Application Logic -->
+<script src="app.js"></script>
 </body>
 </html>
