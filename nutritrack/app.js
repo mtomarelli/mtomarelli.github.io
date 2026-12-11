@@ -8,16 +8,45 @@
 const STORAGE_KEY = 'nutritrack_local_v1';       // Key used in browser localStorage
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;   // 7 days in milliseconds for backup reminder
 const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks']; // Fixed daily meal categories
-
-// Load existing data from localStorage, or initialize a clean state object
-let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+const DEFAULT_STATE = {
   goals: { calories: 2000, water: 80 },
-  logs: {},           // Keyed by "YYYY-MM-DD": { water: number, foods: Array }
-  customFoods: [],    // Saved multi-ingredient custom recipes
-  weights: [],        // Array of { date: "YYYY-MM-DD", weight: number }
-  lastBackup: null,   // Timestamp (ms) of last JSON export
+  logs: {},
+  customFoods: [],
+  weights: [],
+  lastBackup: null,
   bannerSnoozedUntil: 0
 };
+
+function getLocalDateString(date = new Date()) {
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return localDate.toISOString().split('T')[0];
+}
+
+function mergeStateDefaults(incoming) {
+  return {
+    ...DEFAULT_STATE,
+    ...(incoming && typeof incoming === 'object' ? incoming : {}),
+    goals: {
+      ...DEFAULT_STATE.goals,
+      ...(incoming && incoming.goals && typeof incoming.goals === 'object' ? incoming.goals : {})
+    },
+    logs: incoming && incoming.logs && typeof incoming.logs === 'object' ? incoming.logs : {},
+    customFoods: Array.isArray(incoming?.customFoods) ? incoming.customFoods : [],
+    weights: Array.isArray(incoming?.weights) ? incoming.weights : []
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? mergeStateDefaults(JSON.parse(raw)) : structuredClone(DEFAULT_STATE);
+  } catch {
+    return structuredClone(DEFAULT_STATE);
+  }
+}
+
+// Load existing data from localStorage, or initialize a clean state object
+let state = loadState();
 
 // Temporary runtime variables (not persisted until saved)
 let draftIngredients = []; // Ingredients currently staged in the Custom Recipe Builder
@@ -25,11 +54,172 @@ let scannerActive = false; // Tracks whether the camera barcode scanner is runni
 let mediaStream = null;    // Active WebRTC camera stream
 let scanLoopTimer = null;  // Interval timer for native BarcodeDetector polling
 let html5QrInstance = null;// Fallback scanner instance for iOS Safari
+let activeModalResolver = null;
 
 // Set date picker to today's local date on initial load
 const dateInput = document.getElementById('activeDate');
-dateInput.value = new Date().toISOString().split('T')[0];
+dateInput.value = getLocalDateString();
 dateInput.addEventListener('change', renderAll);
+
+function clearElement(el) {
+  while (el.firstChild) el.removeChild(el.firstChild);
+}
+
+function buildMacroText(item) {
+  return `${item.calories} kcal • P: ${item.p}g C: ${item.c}g F: ${item.f}g`;
+}
+
+function createButton(text, className, onClick) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.textContent = text;
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function createFieldInput(field) {
+  if (field.type === 'select') {
+    const select = document.createElement('select');
+    (field.options || []).forEach(optionValue => {
+      const option = document.createElement('option');
+      option.value = optionValue;
+      option.textContent = optionValue;
+      if (field.value === optionValue) option.selected = true;
+      select.appendChild(option);
+    });
+    return select;
+  }
+
+  const input = document.createElement('input');
+  input.type = field.type || 'text';
+  if (field.value !== undefined) input.value = field.value;
+  if (field.min !== undefined) input.min = field.min;
+  if (field.step !== undefined) input.step = field.step;
+  if (field.placeholder) input.placeholder = field.placeholder;
+  return input;
+}
+
+function closeModal(result) {
+  const modal = document.getElementById('appModal');
+  modal.classList.add('hidden');
+  clearElement(document.getElementById('modalFields'));
+
+  if (activeModalResolver) {
+    const resolve = activeModalResolver;
+    activeModalResolver = null;
+    resolve(result);
+  }
+}
+
+function openModal({ title, message, confirmText = 'OK', cancelText = 'Cancel', hideCancel = false, fields = [] }) {
+  const modal = document.getElementById('appModal');
+  const titleEl = document.getElementById('modalTitle');
+  const messageEl = document.getElementById('modalMessage');
+  const fieldsEl = document.getElementById('modalFields');
+  const confirmBtn = document.getElementById('modalConfirmBtn');
+  const cancelBtn = document.getElementById('modalCancelBtn');
+
+  titleEl.textContent = title;
+  messageEl.textContent = message || '';
+  clearElement(fieldsEl);
+
+  const inputs = fields.map(field => {
+    const label = document.createElement('label');
+    label.textContent = field.label;
+    const input = createFieldInput(field);
+    input.dataset.fieldName = field.name;
+    label.appendChild(input);
+    fieldsEl.appendChild(label);
+    return input;
+  });
+
+  confirmBtn.textContent = confirmText;
+  cancelBtn.textContent = cancelText;
+  cancelBtn.classList.toggle('hidden', hideCancel);
+  modal.classList.remove('hidden');
+
+  return new Promise(resolve => {
+    activeModalResolver = resolve;
+
+    confirmBtn.onclick = () => {
+      const values = Object.fromEntries(inputs.map(input => [input.dataset.fieldName, input.value]));
+      closeModal({ confirmed: true, values });
+    };
+
+    cancelBtn.onclick = () => closeModal({ confirmed: false, values: {} });
+
+    if (inputs[0]) inputs[0].focus();
+    else confirmBtn.focus();
+  });
+}
+
+async function showAlert(message, title = 'Notice') {
+  await openModal({ title, message, confirmText: 'OK', hideCancel: true });
+}
+
+async function showConfirm(message, title = 'Confirm', confirmText = 'Confirm') {
+  const result = await openModal({ title, message, confirmText, cancelText: 'Cancel' });
+  return result.confirmed;
+}
+
+async function showQuantityModal(title, message, value = '1') {
+  const result = await openModal({
+    title,
+    message,
+    confirmText: 'Save',
+    fields: [{ name: 'quantity', label: 'Quantity', type: 'number', value, min: '0.1', step: '0.1' }]
+  });
+
+  if (!result.confirmed) return null;
+  const qty = parseFloat(result.values.quantity);
+  return qty > 0 ? qty : null;
+}
+
+function bindStaticEvents() {
+  document.getElementById('backupNowBtn').addEventListener('click', exportBackup);
+  document.getElementById('backupLaterBtn').addEventListener('click', snoozeBackupBanner);
+  document.getElementById('waterPlus8Btn').addEventListener('click', () => addWater(8));
+  document.getElementById('waterPlus36Btn').addEventListener('click', () => addWater(36));
+  document.getElementById('waterMinus8Btn').addEventListener('click', () => addWater(-8));
+  document.getElementById('waterMinus36Btn').addEventListener('click', () => addWater(-36));
+  document.getElementById('quickAddBtn').addEventListener('click', () => { void logQuickAdd(); });
+  document.getElementById('quickCal').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      void logQuickAdd();
+    }
+  });
+  document.getElementById('scanToggleBtn').addEventListener('click', () => { void toggleBarcodeScanner(); });
+  document.getElementById('searchFoodBtn').addEventListener('click', () => { void searchOnlineFood(); });
+  document.getElementById('searchInput').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      void searchOnlineFood();
+    }
+  });
+  document.getElementById('searchIngredientBtn').addEventListener('click', () => { void searchRecipeIngredient(); });
+  document.getElementById('ingSearchInput').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      void searchRecipeIngredient();
+    }
+  });
+  document.getElementById('addIngredientBtn').addEventListener('click', addIngredientToDraft);
+  document.getElementById('saveCustomFoodBtn').addEventListener('click', () => { void saveCustomRecipe(); });
+  document.getElementById('historyRange').addEventListener('change', renderHistory);
+  document.getElementById('exportHistoryBtn').addEventListener('click', () => { void exportHistoryCSV(); });
+  document.getElementById('logWeightBtn').addEventListener('click', logWeight);
+  document.getElementById('goalCal').addEventListener('change', saveGoals);
+  document.getElementById('goalWater').addEventListener('change', saveGoals);
+  document.getElementById('exportBackupBtn').addEventListener('click', exportBackup);
+  document.getElementById('importBackupBtn').addEventListener('click', triggerImport);
+  document.getElementById('importFileInput').addEventListener('change', (event) => { void importBackup(event); });
+  document.getElementById('nav-today').addEventListener('click', () => switchTab('today'));
+  document.getElementById('nav-search').addEventListener('click', () => switchTab('search'));
+  document.getElementById('nav-history').addEventListener('click', () => switchTab('history'));
+  document.getElementById('nav-weight').addEventListener('click', () => switchTab('weight'));
+}
 
 // Pre-select the meal slot dropdown based on the current hour of the day
 function setDefaultMealByTime() {
@@ -147,35 +337,29 @@ function triggerImport() {
 }
 
 // Validate and restore state from a user-selected JSON backup file
-function importBackup(event) {
+async function importBackup(event) {
   const file = event.target.files[0];
   if (!file) return;
 
   const reader = new FileReader();
-  reader.onload = function(e) {
+  reader.onload = async function(e) {
     try {
       const imported = JSON.parse(e.target.result);
       // Verify expected top-level keys before overwriting local storage
       if (typeof imported !== 'object' || !imported.goals || !imported.logs || !Array.isArray(imported.weights)) {
-        alert('Invalid backup file format. Please select a valid NutriTrack JSON export.');
+        await showAlert('Invalid backup file format. Please select a valid NutriTrack JSON export.', 'Invalid Backup');
         return;
       }
-      if (!confirm('Restore data from this backup? This will replace your current on-device logs with the imported file.')) return;
+      const confirmed = await showConfirm('Restore data from this backup? This will replace your current on-device logs with the imported file.', 'Restore Backup', 'Restore');
+      if (!confirmed) return;
 
-      state = {
-        goals: imported.goals || { calories: 2000, water: 80 },
-        logs: imported.logs || {},
-        customFoods: Array.isArray(imported.customFoods) ? imported.customFoods : [],
-        weights: Array.isArray(imported.weights) ? imported.weights : [],
-        lastBackup: Date.now(),
-        bannerSnoozedUntil: 0
-      };
+      state = mergeStateDefaults({ ...imported, lastBackup: Date.now(), bannerSnoozedUntil: 0 });
       saveState();
       renderHistory();
       drawWeightChart();
-      alert('Backup restored successfully.');
-    } catch (err) {
-      alert('Could not read JSON file. Make sure the file is not corrupted.');
+      await showAlert('Backup restored successfully.', 'Backup Restored');
+    } catch {
+      await showAlert('Could not read JSON file. Make sure the file is not corrupted.', 'Import Failed');
     } finally {
       event.target.value = '';
     }
@@ -184,16 +368,12 @@ function importBackup(event) {
 }
 
 // Export historical daily summaries (matching the selected History range) as a CSV spreadsheet
-function exportHistoryCSV() {
+async function exportHistoryCSV() {
   const rows = getHistoricalSummaries();
   if (rows.length === 0) {
-    alert('No logged days available to export for the selected date range.');
+    await showAlert('No logged days available to export for the selected date range.', 'Nothing To Export');
     return;
   }
-
-  // Build a quick lookup map of logged weights by date
-  const weightByDate = {};
-  state.weights.forEach(w => { weightByDate[w.date] = w.weight; });
 
   // CSV column headers
   const headers = [
@@ -220,7 +400,7 @@ function exportHistoryCSV() {
       r.f,
       r.water,
       state.goals.water || 80,
-      weightByDate[r.date] !== undefined ? weightByDate[r.date] : ''
+      r.weight !== undefined ? r.weight : ''
     ];
     csvLines.push(line.join(','));
   });
@@ -244,11 +424,11 @@ function addWater(oz) {
 }
 
 // Log a one-off calorie/macro entry directly to the selected meal slot
-function logQuickAdd() {
+async function logQuickAdd() {
   const calRaw = document.getElementById('quickCal').value;
   const cal = parseFloat(calRaw);
   if (calRaw === '' || isNaN(cal) || cal < 0) {
-    alert('Enter a valid calorie amount (0 or higher).');
+    await showAlert('Enter a valid calorie amount (0 or higher).', 'Invalid Calories');
     return;
   }
 
@@ -278,16 +458,16 @@ function logQuickAdd() {
 }
 
 // Duplicate all items from yesterday's matching meal slot into the active date
-function copyYesterdayMeal(mealName) {
+async function copyYesterdayMeal(mealName) {
   const yDate = getYesterdayDateStr(dateInput.value);
   const yLog = state.logs[yDate];
   if (!yLog || !Array.isArray(yLog.foods)) {
-    alert(`No foods logged yesterday (${yDate}).`);
+    await showAlert(`No foods logged yesterday (${yDate}).`, 'Nothing To Copy');
     return;
   }
   const itemsToCopy = yLog.foods.filter(f => (f.meal || 'Snacks') === mealName);
   if (itemsToCopy.length === 0) {
-    alert(`No ${mealName} items found on ${yDate}.`);
+    await showAlert(`No ${mealName} items found on ${yDate}.`, 'Nothing To Copy');
     return;
   }
   const todayLog = getDayLog(dateInput.value);
@@ -340,7 +520,7 @@ async function searchOnlineFood() {
   if (!query) return;
 
   status.textContent = 'Searching online database...';
-  resultsDiv.innerHTML = '';
+  clearElement(resultsDiv);
 
   try {
     const items = await queryFoodDatabases(query, source);
@@ -348,13 +528,19 @@ async function searchOnlineFood() {
     items.forEach(item => {
       const row = document.createElement('div');
       row.className = 'list-item';
-      row.innerHTML = `
-        <div>
-          <div><strong>${item.name}</strong></div>
-          <div class="item-meta">${item.serving} • ${item.calories} kcal | P: ${item.p}g C: ${item.c}g F: ${item.f}g</div>
-        </div>
-        <button class="btn btn-sm" onclick='logFoodItem(${JSON.stringify(item).replace(/'/g, "&apos;")})'>Log</button>
-      `;
+
+      const info = document.createElement('div');
+      const title = document.createElement('div');
+      const strong = document.createElement('strong');
+      strong.textContent = item.name;
+      title.appendChild(strong);
+      const meta = document.createElement('div');
+      meta.className = 'item-meta';
+      meta.textContent = `${item.serving} • ${buildMacroText(item)}`;
+      info.append(title, meta);
+
+      row.appendChild(info);
+      row.appendChild(createButton('Log', 'btn btn-sm', () => { void logFoodItem(item); }));
       resultsDiv.appendChild(row);
     });
   } catch (err) {
@@ -363,10 +549,14 @@ async function searchOnlineFood() {
 }
 
 // Prompt for serving multiplier and append a food item to the active date & meal slot
-function logFoodItem(item) {
+async function logFoodItem(item) {
   const selectedMeal = document.getElementById('targetMealSelect').value || 'Breakfast';
-  const qty = parseFloat(prompt(`Servings of "${item.name}" (${item.calories} kcal/serving) for ${selectedMeal}:`, '1'));
-  if (!qty || qty <= 0) return;
+  const qty = await showQuantityModal(
+    'Log Food',
+    `How many servings of ${item.name} should be logged to ${selectedMeal}? (${item.calories} kcal per serving)`,
+    '1'
+  );
+  if (!qty) return;
 
   const day = getDayLog(dateInput.value);
   day.foods.push({
@@ -384,6 +574,42 @@ function logFoodItem(item) {
 // Remove a logged food item by its index in the active day's foods array
 function removeFood(idx) {
   getDayLog(dateInput.value).foods.splice(idx, 1);
+  saveState();
+}
+
+async function editFood(idx) {
+  const item = getDayLog(dateInput.value).foods[idx];
+  if (!item) return;
+
+  const result = await openModal({
+    title: 'Edit Food Entry',
+    message: 'Update the logged meal, calories, and macros.',
+    confirmText: 'Save',
+    fields: [
+      { name: 'meal', label: 'Meal', type: 'select', value: item.meal || 'Snacks', options: MEAL_SLOTS },
+      { name: 'name', label: 'Label', type: 'text', value: item.name },
+      { name: 'calories', label: 'Calories', type: 'number', value: item.calories, min: '0', step: '1' },
+      { name: 'p', label: 'Protein (g)', type: 'number', value: item.p, min: '0', step: '1' },
+      { name: 'c', label: 'Carbs (g)', type: 'number', value: item.c, min: '0', step: '1' },
+      { name: 'f', label: 'Fat (g)', type: 'number', value: item.f, min: '0', step: '1' }
+    ]
+  });
+
+  if (!result.confirmed) return;
+
+  item.meal = result.values.meal || 'Snacks';
+  item.name = result.values.name.trim() || 'Quick Entry';
+  item.calories = Math.max(0, Math.round(parseFloat(result.values.calories) || 0));
+  item.p = Math.max(0, Math.round(parseFloat(result.values.p) || 0));
+  item.c = Math.max(0, Math.round(parseFloat(result.values.c) || 0));
+  item.f = Math.max(0, Math.round(parseFloat(result.values.f) || 0));
+  saveState();
+}
+
+function duplicateFood(idx) {
+  const item = getDayLog(dateInput.value).foods[idx];
+  if (!item) return;
+  getDayLog(dateInput.value).foods.push({ ...item });
   saveState();
 }
 
@@ -424,7 +650,7 @@ async function startBarcodeScanner() {
     try {
       videoEl.classList.remove('hidden');
       guideEl.classList.remove('hidden');
-      fallbackEl.innerHTML = '';
+      clearElement(fallbackEl);
 
       mediaStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' } },
@@ -528,7 +754,7 @@ async function lookupBarcodeProduct(barcode) {
   const status = document.getElementById('scanStatus');
   const resultDiv = document.getElementById('scanResult');
   status.textContent = `Scanned UPC ${barcode}. Fetching Open Food Facts...`;
-  resultDiv.innerHTML = '';
+  clearElement(resultDiv);
 
   try {
     const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json`);
@@ -553,16 +779,25 @@ async function lookupBarcodeProduct(barcode) {
     status.textContent = `Matched UPC ${barcode}:`;
     const row = document.createElement('div');
     row.className = 'list-item';
-    row.innerHTML = `
-      <div>
-        <div><strong>${item.name}</strong></div>
-        <div class="item-meta">${item.serving} • ${item.calories} kcal | P: ${item.p}g C: ${item.c}g F: ${item.f}g</div>
-      </div>
-      <div style="display:flex; gap:6px;">
-        <button class="btn btn-sm btn-outline" onclick='addScannedToRecipe(${JSON.stringify(item).replace(/'/g, "&apos;")})'>+ Recipe</button>
-        <button class="btn btn-sm" onclick='logFoodItem(${JSON.stringify(item).replace(/'/g, "&apos;")})'>Log</button>
-      </div>
-    `;
+
+    const info = document.createElement('div');
+    const title = document.createElement('div');
+    const strong = document.createElement('strong');
+    strong.textContent = item.name;
+    title.appendChild(strong);
+    const meta = document.createElement('div');
+    meta.className = 'item-meta';
+    meta.textContent = `${item.serving} • ${buildMacroText(item)}`;
+    info.append(title, meta);
+
+    const actions = document.createElement('div');
+    actions.className = 'item-actions';
+    actions.append(
+      createButton('+ Recipe', 'btn btn-sm btn-outline', () => { void addScannedToRecipe(item); }),
+      createButton('Log', 'btn btn-sm', () => { void logFoodItem(item); })
+    );
+
+    row.append(info, actions);
     resultDiv.appendChild(row);
   } catch (err) {
     status.textContent = `Error looking up barcode ${barcode}. Check your internet connection.`;
@@ -570,8 +805,8 @@ async function lookupBarcodeProduct(barcode) {
 }
 
 // Send a scanned barcode product directly into the Custom Recipe Builder
-function addScannedToRecipe(item) {
-  addOnlineFoodAsIngredient(item);
+async function addScannedToRecipe(item) {
+  await addOnlineFoodAsIngredient(item);
   document.getElementById('recipeName').scrollIntoView({ behavior: 'smooth' });
 }
 
@@ -586,7 +821,7 @@ async function searchRecipeIngredient() {
   if (!query) return;
 
   status.textContent = 'Searching ingredients...';
-  resultsDiv.innerHTML = '';
+  clearElement(resultsDiv);
 
   try {
     const items = await queryFoodDatabases(query, source);
@@ -594,13 +829,20 @@ async function searchRecipeIngredient() {
     items.slice(0, 6).forEach(item => {
       const row = document.createElement('div');
       row.className = 'list-item';
-      row.innerHTML = `
-        <div>
-          <div style="font-size:0.88rem;"><strong>${item.name}</strong></div>
-          <div class="item-meta">${item.serving} • ${item.calories} kcal | P:${item.p}g C:${item.c}g F:${item.f}g</div>
-        </div>
-        <button class="btn btn-sm btn-blue" onclick='addOnlineFoodAsIngredient(${JSON.stringify(item).replace(/'/g, "&apos;")})'>+ Add</button>
-      `;
+
+      const info = document.createElement('div');
+      const title = document.createElement('div');
+      title.style.fontSize = '0.88rem';
+      const strong = document.createElement('strong');
+      strong.textContent = item.name;
+      title.appendChild(strong);
+      const meta = document.createElement('div');
+      meta.className = 'item-meta';
+      meta.textContent = `${item.serving} • ${item.calories} kcal | P:${item.p}g C:${item.c}g F:${item.f}g`;
+      info.append(title, meta);
+
+      row.appendChild(info);
+      row.appendChild(createButton('+ Add', 'btn btn-sm btn-blue', () => { void addOnlineFoodAsIngredient(item); }));
       resultsDiv.appendChild(row);
     });
   } catch (err) {
@@ -609,9 +851,13 @@ async function searchRecipeIngredient() {
 }
 
 // Scale an online food result by servings and append it to the draft recipe
-function addOnlineFoodAsIngredient(item) {
-  const qty = parseFloat(prompt(`How many servings (${item.serving} each) of "${item.name}" are in the full recipe?`, '1'));
-  if (!qty || qty <= 0) return;
+async function addOnlineFoodAsIngredient(item) {
+  const qty = await showQuantityModal(
+    'Add Ingredient',
+    `How many servings (${item.serving} each) of ${item.name} are in the full recipe?`,
+    '1'
+  );
+  if (!qty) return;
 
   draftIngredients.push({
     name: `${item.name} (${qty} x ${item.serving})`,
@@ -644,7 +890,7 @@ function renderDraftIngredients() {
 
   if (draftIngredients.length === 0) {
     summary.textContent = '';
-    div.innerHTML = '';
+    clearElement(div);
     return;
   }
 
@@ -653,19 +899,31 @@ function renderDraftIngredients() {
   }), { cal: 0, p: 0, c: 0, f: 0 });
 
   summary.textContent = `Batch Total: ${totals.cal} kcal | P: ${totals.p}g C: ${totals.c}g F: ${totals.f}g`;
-  div.innerHTML = draftIngredients.map((ing, i) => `
-    <div class="list-item">
-      <span class="item-meta">${ing.name} — ${ing.cal} kcal (P:${ing.p}g C:${ing.c}g F:${ing.f}g)</span>
-      <button class="btn btn-sm btn-danger" onclick="draftIngredients.splice(${i},1);renderDraftIngredients()">×</button>
-    </div>
-  `).join('');
+  clearElement(div);
+
+  draftIngredients.forEach((ing, i) => {
+    const row = document.createElement('div');
+    row.className = 'list-item';
+    const meta = document.createElement('span');
+    meta.className = 'item-meta';
+    meta.textContent = `${ing.name} — ${ing.cal} kcal (P:${ing.p}g C:${ing.c}g F:${ing.f}g)`;
+    row.appendChild(meta);
+    row.appendChild(createButton('×', 'btn btn-sm btn-danger', () => {
+      draftIngredients.splice(i, 1);
+      renderDraftIngredients();
+    }));
+    div.appendChild(row);
+  });
 }
 
 // Divide total recipe batch macros by servings and save to state.customFoods
-function saveCustomRecipe() {
+async function saveCustomRecipe() {
   const name = document.getElementById('recipeName').value.trim();
   const servings = parseFloat(document.getElementById('recipeServings').value) || 1;
-  if (!name || draftIngredients.length === 0) return alert('Enter a recipe name and at least one ingredient.');
+  if (!name || draftIngredients.length === 0) {
+    await showAlert('Enter a recipe name and at least one ingredient.', 'Incomplete Recipe');
+    return;
+  }
 
   const totals = draftIngredients.reduce((acc, cur) => ({
     cal: acc.cal + cur.cal, p: acc.p + cur.p, c: acc.c + cur.c, f: acc.f + cur.f
@@ -685,15 +943,18 @@ function saveCustomRecipe() {
   draftIngredients = [];
   document.getElementById('recipeName').value = '';
   document.getElementById('ingSearchInput').value = '';
-  document.getElementById('ingSearchResults').innerHTML = '';
+  clearElement(document.getElementById('ingSearchResults'));
   document.getElementById('ingSearchStatus').textContent = '';
   renderDraftIngredients();
   saveState();
 }
 
 // Remove a saved custom recipe
-function deleteCustomRecipe(idx) {
-  if (!confirm(`Delete custom recipe "${state.customFoods[idx].name}"?`)) return;
+async function deleteCustomRecipe(idx) {
+  const recipe = state.customFoods[idx];
+  if (!recipe) return;
+  const confirmed = await showConfirm(`Delete custom recipe "${recipe.name}"?`, 'Delete Recipe', 'Delete');
+  if (!confirmed) return;
   state.customFoods.splice(idx, 1);
   saveState();
 }
@@ -703,12 +964,17 @@ function deleteCustomRecipe(idx) {
 // =========================================================================
 function getHistoricalSummaries() {
   const rangeVal = document.getElementById('historyRange').value;
-  // Collect all dates that contain either logged foods or water intake
-  const allDates = Object.keys(state.logs)
-    .filter(d => {
+  const weightDates = state.weights.map(entry => entry.date);
+  const weightByDate = Object.fromEntries(state.weights.map(entry => [entry.date, entry.weight]));
+
+  // Collect all dates that contain food, water, or weight data.
+  const allDates = Array.from(new Set([
+    ...Object.keys(state.logs).filter(d => {
       const entry = state.logs[d];
       return entry && ((entry.foods && entry.foods.length > 0) || (entry.water && entry.water > 0));
-    })
+    }),
+    ...weightDates
+  ]))
     .sort((a, b) => a.localeCompare(b));
 
   // Filter dates based on selected dropdown range (7 days, 30 days, or all)
@@ -717,13 +983,13 @@ function getHistoricalSummaries() {
     const days = parseInt(rangeVal, 10);
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - (days - 1));
-    const cutoffStr = cutoff.toISOString().split('T')[0];
+    const cutoffStr = getLocalDateString(cutoff);
     filteredDates = allDates.filter(d => d >= cutoffStr);
   }
 
   // Aggregate daily totals for each date in range
   return filteredDates.map(date => {
-    const log = state.logs[date];
+    const log = state.logs[date] || { water: 0, foods: [] };
     const sums = (log.foods || []).reduce((acc, f) => ({
       cal: acc.cal + (f.calories || 0),
       p: acc.p + (f.p || 0),
@@ -733,6 +999,7 @@ function getHistoricalSummaries() {
     return {
       date,
       water: log.water || 0,
+      weight: weightByDate[date],
       ...sums
     };
   });
@@ -749,7 +1016,11 @@ function renderHistory() {
     document.getElementById('histAvgWater').textContent = '0';
     document.getElementById('histAvgPro').textContent = '0g';
     macroAvgEl.textContent = 'No logged days in this range.';
-    listEl.innerHTML = '<div class="item-meta">No historical logs recorded for this period.</div>';
+    clearElement(listEl);
+    const empty = document.createElement('div');
+    empty.className = 'item-meta';
+    empty.textContent = 'No historical logs recorded for this period.';
+    listEl.appendChild(empty);
     drawCalorieHistoryChart([]);
     return;
   }
@@ -767,23 +1038,45 @@ function renderHistory() {
   drawCalorieHistoryChart(rows);
 
   const goalCal = state.goals.calories || 2000;
-  listEl.innerHTML = [...rows].reverse().map(r => {
+  clearElement(listEl);
+
+  [...rows].reverse().forEach(r => {
     const diff = r.cal - goalCal;
     const badgeClass = r.cal <= goalCal ? 'badge-ok' : 'badge-over';
     const badgeLabel = r.cal <= goalCal ? `${Math.abs(diff)} under` : `+${diff} over`;
-    return `
-      <div class="list-item history-row" onclick="jumpToDate('${r.date}')">
-        <div>
-          <div><strong>${r.date}</strong> <span class="badge ${badgeClass}">${badgeLabel}</span></div>
-          <div class="item-meta">P: ${r.p}g • C: ${r.c}g • F: ${r.f}g • Water: ${r.water} oz</div>
-        </div>
-        <div style="text-align:right;">
-          <div style="font-weight:700; color:var(--text);">${r.cal} kcal</div>
-          <div class="item-meta">View →</div>
-        </div>
-      </div>
-    `;
-  }).join('');
+
+    const row = document.createElement('div');
+    row.className = 'list-item history-row';
+    row.addEventListener('click', () => jumpToDate(r.date));
+
+    const left = document.createElement('div');
+    const top = document.createElement('div');
+    const strong = document.createElement('strong');
+    strong.textContent = r.date;
+    const badge = document.createElement('span');
+    badge.className = `badge ${badgeClass}`;
+    badge.textContent = badgeLabel;
+    top.append(strong, document.createTextNode(' '), badge);
+
+    const meta = document.createElement('div');
+    meta.className = 'item-meta';
+    meta.textContent = `P: ${r.p}g • C: ${r.c}g • F: ${r.f}g • Water: ${r.water} oz${r.weight !== undefined ? ` • Weight: ${r.weight} lbs` : ''}`;
+    left.append(top, meta);
+
+    const right = document.createElement('div');
+    right.style.textAlign = 'right';
+    const kcal = document.createElement('div');
+    kcal.style.fontWeight = '700';
+    kcal.style.color = 'var(--text)';
+    kcal.textContent = `${r.cal} kcal`;
+    const view = document.createElement('div');
+    view.className = 'item-meta';
+    view.textContent = 'View →';
+    right.append(kcal, view);
+
+    row.append(left, right);
+    listEl.appendChild(row);
+  });
 }
 
 // Draw daily calorie intake bars with a horizontal dashed target reference line
@@ -918,62 +1211,122 @@ function renderAll() {
 
   // Render the 4 Meal Slot Cards (Breakfast, Lunch, Dinner, Snacks)
   const mealsContainer = document.getElementById('mealSlotsContainer');
-  mealsContainer.innerHTML = MEAL_SLOTS.map(meal => {
+  clearElement(mealsContainer);
+
+  MEAL_SLOTS.forEach(meal => {
     const mealItems = day.foods
       .map((f, globalIdx) => ({ ...f, globalIdx }))
       .filter(f => (f.meal || 'Snacks') === meal);
 
     const mealCal = mealItems.reduce((sum, item) => sum + item.calories, 0);
 
-    const itemsHtml = mealItems.length
-      ? mealItems.map(item => `
-          <div class="list-item">
-            <div>
-              <div><strong>${item.name}</strong></div>
-              <div class="item-meta">${item.calories} kcal • P: ${item.p}g C: ${item.c}g F: ${item.f}g</div>
-            </div>
-            <button class="btn btn-sm btn-danger" onclick="removeFood(${item.globalIdx})">×</button>
-          </div>
-        `).join('')
-      : `<div class="item-meta">No ${meal.toLowerCase()} items logged.</div>`;
+    const card = document.createElement('div');
+    card.className = 'card';
+    const header = document.createElement('div');
+    header.className = 'meal-header';
 
-    return `
-      <div class="card">
-        <div class="meal-header">
-          <div>
-            <span class="meal-title">${meal}</span>
-            <span class="meal-kcal">${mealCal} kcal</span>
-          </div>
-          <div style="display:flex; gap:6px;">
-            <button class="btn btn-sm btn-outline" onclick="copyYesterdayMeal('${meal}')">Copy Yesterday</button>
-            <button class="btn btn-sm" onclick="switchTab('search', '${meal}')">+ Add</button>
-          </div>
-        </div>
-        ${itemsHtml}
-      </div>
-    `;
-  }).join('');
+    const titleWrap = document.createElement('div');
+    const title = document.createElement('span');
+    title.className = 'meal-title';
+    title.textContent = meal;
+    const kcal = document.createElement('span');
+    kcal.className = 'meal-kcal';
+    kcal.textContent = `${mealCal} kcal`;
+    titleWrap.append(title, kcal);
+
+    const actions = document.createElement('div');
+    actions.className = 'item-actions';
+    actions.append(
+      createButton('Copy Yesterday', 'btn btn-sm btn-outline', () => { void copyYesterdayMeal(meal); }),
+      createButton('+ Add', 'btn btn-sm', () => switchTab('search', meal))
+    );
+
+    header.append(titleWrap, actions);
+    card.appendChild(header);
+
+    if (!mealItems.length) {
+      const empty = document.createElement('div');
+      empty.className = 'item-meta';
+      empty.textContent = `No ${meal.toLowerCase()} items logged.`;
+      card.appendChild(empty);
+    } else {
+      mealItems.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'list-item';
+
+        const info = document.createElement('div');
+        const itemTitle = document.createElement('div');
+        const strong = document.createElement('strong');
+        strong.textContent = item.name;
+        itemTitle.appendChild(strong);
+        const meta = document.createElement('div');
+        meta.className = 'item-meta';
+        meta.textContent = buildMacroText(item);
+        info.append(itemTitle, meta);
+
+        const itemActions = document.createElement('div');
+        itemActions.className = 'item-actions';
+        itemActions.append(
+          createButton('Edit', 'btn btn-sm btn-outline', () => { void editFood(item.globalIdx); }),
+          createButton('Duplicate', 'btn btn-sm btn-outline', () => duplicateFood(item.globalIdx)),
+          createButton('×', 'btn btn-sm btn-danger', () => removeFood(item.globalIdx))
+        );
+
+        row.append(info, itemActions);
+        card.appendChild(row);
+      });
+    }
+
+    mealsContainer.appendChild(card);
+  });
 
   // Render saved custom recipes list
   const customList = document.getElementById('customFoodList');
-  customList.innerHTML = state.customFoods.length ? state.customFoods.map((cf, idx) => `
-    <div class="list-item">
-      <div>
-        <div><strong>${cf.name}</strong></div>
-        <div class="item-meta">${cf.calories} kcal/serving • (${cf.ingredients})</div>
-      </div>
-      <div style="display:flex; gap:6px;">
-        <button class="btn btn-sm" onclick='logFoodItem(${JSON.stringify(cf).replace(/'/g, "&apos;")})'>Log</button>
-        <button class="btn btn-sm btn-danger" onclick="deleteCustomRecipe(${idx})">×</button>
-      </div>
-    </div>
-  `).join('') : '<div class="item-meta">No custom recipes created yet.</div>';
+  clearElement(customList);
+  if (!state.customFoods.length) {
+    const empty = document.createElement('div');
+    empty.className = 'item-meta';
+    empty.textContent = 'No custom recipes created yet.';
+    customList.appendChild(empty);
+  } else {
+    state.customFoods.forEach((cf, idx) => {
+      const row = document.createElement('div');
+      row.className = 'list-item';
+      const info = document.createElement('div');
+      const title = document.createElement('div');
+      const strong = document.createElement('strong');
+      strong.textContent = cf.name;
+      title.appendChild(strong);
+      const meta = document.createElement('div');
+      meta.className = 'item-meta';
+      meta.textContent = `${cf.calories} kcal/serving • (${cf.ingredients})`;
+      info.append(title, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'item-actions';
+      actions.append(
+        createButton('Log', 'btn btn-sm', () => { void logFoodItem(cf); }),
+        createButton('×', 'btn btn-sm btn-danger', () => { void deleteCustomRecipe(idx); })
+      );
+
+      row.append(info, actions);
+      customList.appendChild(row);
+    });
+  }
 
   // Render recent 7 weight entries
   const wHist = document.getElementById('weightHistory');
-  wHist.innerHTML = [...state.weights].reverse().slice(0, 7).map(w => `
-    <div class="list-item"><span>${w.date}</span><strong>${w.weight} lbs</strong></div>
-  `).join('');
+  clearElement(wHist);
+  [...state.weights].reverse().slice(0, 7).forEach(w => {
+    const row = document.createElement('div');
+    row.className = 'list-item';
+    const date = document.createElement('span');
+    date.textContent = w.date;
+    const weight = document.createElement('strong');
+    weight.textContent = `${w.weight} lbs`;
+    row.append(date, weight);
+    wHist.appendChild(row);
+  });
 
   // Refresh History tab if currently open
   if (!document.getElementById('tab-history').classList.contains('hidden')) {
@@ -982,6 +1335,7 @@ function renderAll() {
 }
 
 // Initial render on app startup
+bindStaticEvents();
 renderAll();
 // =========================================================================
 // 11. SERVICE WORKER REGISTRATION (Offline PWA App Shell Support)

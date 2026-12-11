@@ -1,31 +1,31 @@
-const STORAGE_KEY = "healthy_living_monopoly_hard_mode_v1";
+const STORAGE_KEY = "pursuit_v1";
 
 // 28-Space Board Definition (Grid coordinates r=1..8, c=1..8)
 const BOARD_SPACES = [
-  { id: 0,  name: "GO (Collect $400G)", val: 400,  type: "corner", r: 8, c: 8 },
+  { id: 0,  name: "Launch (+$400G)", val: 400,  type: "corner", r: 8, c: 8 },
   { id: 1,  name: "Morning Walk",      val: 100,  type: "pos",    r: 8, c: 7 },
   { id: 2,  name: "Impulse Snack",     val: -50,  type: "neg",    r: 8, c: 6 },
   { id: 3,  name: "Hydration Hit",     val: 150,  type: "pos",    r: 8, c: 5 },
   { id: 4,  name: "Meal Prep Win",     val: 200,  type: "pos",    r: 8, c: 4 },
   { id: 5,  name: "Late Craving",      val: -100, type: "neg",    r: 8, c: 3 },
   { id: 6,  name: "Clean Streak",      val: 150,  type: "pos",    r: 8, c: 2 },
-  { id: 7,  name: "Safe Rest / Jail",  val: 0,    type: "safe",   r: 8, c: 1 },
+  { id: 7,  name: "Reset Zone / Holding",  val: 0,    type: "safe",   r: 8, c: 1 },
   { id: 8,  name: "Cardio Boost",      val: 150,  type: "pos",    r: 7, c: 1 },
   { id: 9,  name: "Skipped Stretch",   val: -50,  type: "neg",    r: 6, c: 1 },
-  { id: 10, name: "Safe Rest Stop",    val: 0,    type: "safe",   r: 5, c: 1 },
+  { id: 10, name: "Safe Rest",         val: 0,    type: "safe",   r: 5, c: 1 },
   { id: 11, name: "Protein Goal",      val: 200,  type: "pos",    r: 4, c: 1 },
   { id: 12, name: "Takeout Tempt.",    val: -100, type: "neg",    r: 3, c: 1 },
   { id: 13, name: "Heavy Lift",        val: 250,  type: "pos",    r: 2, c: 1 },
-  { id: 14, name: "Active Recovery + Chance", val: 150, type: "corner", r: 1, c: 1 },
+  { id: 14, name: "Recovery Corner + Trail Card", val: 150, type: "corner", r: 1, c: 1 },
   { id: 15, name: "Extra Water",       val: 100,  type: "pos",    r: 1, c: 2 },
   { id: 16, name: "Sugar Slip",        val: -100, type: "neg",    r: 1, c: 3 },
-  { id: 17, name: "Safe Rest Stop",    val: 0,    type: "safe",   r: 1, c: 4 },
+  { id: 17, name: "Safe Rest",         val: 0,    type: "safe",   r: 1, c: 4 },
   { id: 18, name: "Long Dog Walk",     val: 200,  type: "pos",    r: 1, c: 5 },
   { id: 19, name: "Weekend Feast",     val: -150, type: "neg",    r: 1, c: 6 },
   { id: 20, name: "Macro Bullseye",    val: 250,  type: "pos",    r: 1, c: 7 },
-  { id: 21, name: "Safe Rest Stop",    val: 0,    type: "safe",   r: 1, c: 8 },
+  { id: 21, name: "Safe Rest",         val: 0,    type: "safe",   r: 1, c: 8 },
   { id: 22, name: "Zero Alcohol",      val: 150,  type: "pos",    r: 2, c: 8 },
-  { id: 23, name: "Soda / Treat Tax",  val: -50,  type: "neg",    r: 3, c: 8 },
+  { id: 23, name: "Treat Tax",         val: -50,  type: "neg",    r: 3, c: 8 },
   { id: 24, name: "PR Milestone",      val: 300,  type: "pos",    r: 4, c: 8 },
   { id: 25, name: "Missed Log",        val: -100, type: "neg",    r: 5, c: 8 },
   { id: 26, name: "Home Cooked",       val: 200,  type: "pos",    r: 6, c: 8 },
@@ -36,14 +36,14 @@ const CHANCE_EVENTS = [
   "1 — Meal Prep Dividend: Collect +$200G immediately if tomorrow's dinner is already planned.",
   "2 — Tactical Draft: Jump forward to your partner's space (if behind) and collect that tile's effect.",
   "3 — Double-Or-Nothing: Wager up to $300G from your bank: hit 8+ AP tomorrow to double it, or lose the wager.",
-  "4 — Restaurant Scout: Claim automatic restaurant/cuisine selection power for the next pooled cash-in.",
-  "5 — Streak Shield: Gain 1 Freeze Token (protects your 2% Streak Buff once if you dip below 6 AP).",
+  "4 — Restaurant Scout: Claim automatic restaurant/cuisine selection power for the next pooled reward redemption.",
+  "5 — Streak Shield: Gain 1 Streak Shield token (protects your 2% Streak Buff once if you dip below 6 AP).",
   "6 — Macro Tax Refund: Collect +$150G for every consecutive day you met your Calorie Target this week."
 ];
 
 const DEFAULT_STATE = {
-  p1: { name: "Player 1", space: 0, bank: 0, inJail: false },
-  p2: { name: "Player 2", space: 0, bank: 0, inJail: false },
+  p1: { name: "Player 1", space: 0, bank: 0, inHolding: false },
+  p2: { name: "Player 2", space: 0, bank: 0, inHolding: false },
   buffs: {
     p1_twoPercent: false, p2_twoPercent: false,
     p1_guiltFree: false,  p2_guiltFree: false,
@@ -57,18 +57,71 @@ const DEFAULT_STATE = {
     p1_cleanDays: 0, p2_cleanDays: 0,
     p1_prepDays: 0,  p2_prepDays: 0
   },
-  coop: { mission: "", deadline: "" },
+  challenge: { mission: "", deadline: "" },
   ledger: [],
-  cashouts: []
+  redemptions: [],
+  history: []
 };
 
 let state = loadState();
+
+function mergeStateDefaults(defaults, incoming) {
+  if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) {
+    return structuredClone(defaults);
+  }
+
+  const merged = Array.isArray(defaults) ? [] : { ...defaults };
+  Object.entries(incoming).forEach(([key, value]) => {
+    const defaultValue = defaults[key];
+    if (Array.isArray(defaultValue)) {
+      merged[key] = Array.isArray(value) ? value : structuredClone(defaultValue);
+    } else if (defaultValue && typeof defaultValue === "object") {
+      merged[key] = mergeStateDefaults(defaultValue, value);
+    } else {
+      merged[key] = value;
+    }
+  });
+  return merged;
+}
+
+function migrateLegacyStateKeys(value) {
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(migrateLegacyStateKeys);
+  }
+
+  const migrated = {};
+  Object.entries(value).forEach(([key, entryValue]) => {
+    let nextKey = key;
+    if (key === "inJail") nextKey = "inHolding";
+    if (key === "coop") nextKey = "challenge";
+    if (key === "cashouts") nextKey = "redemptions";
+    migrated[nextKey] = migrateLegacyStateKeys(entryValue);
+  });
+  return migrated;
+}
+
+function getLocalDateString(date = new Date()) {
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return localDate.toISOString().split("T")[0];
+}
+
+function createUndoSnapshot() {
+  return mergeStateDefaults(DEFAULT_STATE, { ...structuredClone(state), history: [] });
+}
+
+function pushHistorySnapshot() {
+  state.history.unshift(createUndoSnapshot());
+}
 
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_STATE);
-    return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+    return mergeStateDefaults(DEFAULT_STATE, migrateLegacyStateKeys(JSON.parse(raw)));
   } catch {
     return structuredClone(DEFAULT_STATE);
   }
@@ -77,6 +130,10 @@ function loadState() {
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   renderAll();
+}
+
+function getHoldingEscapeAP(pk) {
+  return state.buffs[`${pk}_hydro`] ? 6 : 8;
 }
 
 function formatG(val) {
@@ -114,8 +171,8 @@ function renderAll() {
   document.querySelector('#turn-player option[value="p2"]').textContent = state.p2.name;
   document.querySelector('#man-player option[value="p1"]').textContent = state.p1.name;
   document.querySelector('#man-player option[value="p2"]').textContent = state.p2.name;
-  document.querySelector('#co-player option[value="p1"]').textContent = `${state.p1.name} Only`;
-  document.querySelector('#co-player option[value="p2"]').textContent = `${state.p2.name} Only`;
+  document.querySelector('#redemption-player option[value="p1"]').textContent = `${state.p1.name} Only`;
+  document.querySelector('#redemption-player option[value="p2"]').textContent = `${state.p2.name} Only`;
 
   // Stats & Rates
   ["p1", "p2"].forEach((pk) => {
@@ -140,15 +197,18 @@ function renderAll() {
       flagsEl.innerHTML += `<span class="flag-pill">Underdog Bank Heist (+$50G on +$G tiles)</span>`;
     }
     if (p.bank < 0) {
-      flagsEl.innerHTML += `<span class="flag-pill danger">Overdraft (Half GO / No Cash-Out)</span>`;
+      flagsEl.innerHTML += `<span class="flag-pill danger">Overdraft (Half Launch / No Reward Redemption)</span>`;
     }
     if (p.bank > 3000) {
       flagsEl.innerHTML += `<span class="flag-pill danger">Hoarding Alert (&gt;$3,000G: -$100G Sun unless 50+ AP)</span>`;
     }
-    if (p.inJail) {
-      flagsEl.innerHTML += `<span class="flag-pill danger">IN JAIL (Need 8+ AP to escape)</span>`;
+    if (p.inHolding) {
+      flagsEl.innerHTML += `<span class="flag-pill danger">IN HOLDING (Need ${getHoldingEscapeAP(pk)}+ AP to escape)</span>`;
     }
   });
+
+  const selectedPlayerKey = document.getElementById('turn-player').value;
+  document.getElementById('turn-holding-label').textContent = `Currently in Holding (${getHoldingEscapeAP(selectedPlayerKey)}+ AP escapes; forfeits movement)`;
 
   // Tokens on board
   BOARD_SPACES.forEach((sp) => {
@@ -168,9 +228,20 @@ function renderAll() {
     inp.value = state.counters[inp.dataset.counter] || 0;
   });
 
-  // Co-op mission
-  document.getElementById("coop-mission-select").value = state.coop.mission || "";
-  document.getElementById("coop-deadline").value = state.coop.deadline || "";
+  // Active rendezvous challenge
+  document.getElementById("challenge-mission-select").value = state.challenge.mission || "";
+  document.getElementById("challenge-deadline").value = state.challenge.deadline || "";
+
+  const boardGuideBody = document.getElementById("board-guide-tbody");
+  if (boardGuideBody) {
+    boardGuideBody.innerHTML = BOARD_SPACES.map((space) => `
+      <tr>
+        <td>#${space.id}</td>
+        <td><strong>${space.name}</strong></td>
+        <td>${getBoardGuideText(space)}</td>
+      </tr>
+    `).join("");
+  }
 
   // Ledger table
   const ledgerBody = document.getElementById("ledger-tbody");
@@ -188,10 +259,10 @@ function renderAll() {
     `).join("")
     : `<tr><td colspan="7" style="text-align:center;color:#64748b;">No turns logged yet.</td></tr>`;
 
-  // Cashout table
-  const coBody = document.getElementById("cashout-tbody");
-  coBody.innerHTML = state.cashouts.length
-    ? state.cashouts.map((c) => `
+  // Redemption table
+  const redemptionBody = document.getElementById("redemption-tbody");
+  redemptionBody.innerHTML = state.redemptions.length
+    ? state.redemptions.map((c) => `
       <tr>
         <td>${c.date}</td>
         <td>${c.who}</td>
@@ -202,7 +273,7 @@ function renderAll() {
     `).join("")
     : `<tr><td colspan="5" style="text-align:center;color:#64748b;">No rewards redeemed yet.</td></tr>`;
 
-  updateCashoutPreview();
+  updateRedemptionPreview();
 }
 
 // Calculate AP in real time
@@ -220,7 +291,7 @@ function getSelectedAP() {
 function updateAPSummary() {
   const ap = getSelectedAP();
   document.getElementById("calc-ap").textContent = ap;
-  let rollText = "0 Rolls -> JAIL";
+  let rollText = "0 Rolls -> HOLDING";
   if (ap >= 1 && ap <= 3) rollText = "0 Rolls (Stay Put)";
   else if (ap >= 4 && ap <= 7) rollText = "1 Die (1d6)";
   else if (ap >= 8 && ap <= 9) rollText = "2 Dice (2d6)";
@@ -228,20 +299,68 @@ function updateAPSummary() {
   document.getElementById("calc-dice").textContent = rollText;
 }
 
-function updateCashoutPreview() {
-  const g1 = Number(document.getElementById("co-p1-g").value) || 0;
-  const g2 = Number(document.getElementById("co-p2-g").value) || 0;
+function getBoardGuideText(space) {
+  if (space.id === 0) {
+    return "Land on or pass Launch for +$400G, or +$200G while overdrafted. Add +$200G for the stronger AP day, and +$100G with Hydration Carryover.";
+  }
+
+  if (space.id === 7) {
+    return "Reset Zone and Holding. Landing here normally is neutral. A 0 AP day sends you here as Holding; escape with 8+ AP, or 6+ AP while Hydration Carryover is active, or pay -$50G upkeep.";
+  }
+
+  if (space.id === 14) {
+    return "Collect +$150G and draw a Trail Card immediately.";
+  }
+
+  if (space.type === "safe") {
+    return "Safe Rest space. No bank change. If your 2% reward buff is active, also draw a Trail Card.";
+  }
+
+  if (space.val > 0) {
+    return `Collect +$${space.val}G. Positive spaces can gain +$50G from the underdog boost, and 10 AP doubles the payout.`;
+  }
+
+  return `Lose -$${Math.abs(space.val)}G when you land here.`;
+}
+
+function updateRedemptionPreview() {
+  const { g1, g2 } = getRedemptionAmounts();
   const r1 = state.buffs.p1_twoPercent ? 0.02 : 0.01;
   const r2 = state.buffs.p2_twoPercent ? 0.02 : 0.01;
   const totalReal = (g1 * r1 + g2 * r2).toFixed(2);
-  document.getElementById("co-preview").textContent = `Preview Real Dollar Value: $${totalReal} (Full amount is spent; no remainder carries over)`;
+  document.getElementById("redemption-preview").textContent = `Preview Real Dollar Value: $${totalReal} (Full amount is spent; no remainder carries over)`;
+}
+
+function updateRedemptionInputs() {
+  const mode = document.getElementById("redemption-player").value;
+  const p1Input = document.getElementById("redemption-p1-g");
+  const p2Input = document.getElementById("redemption-p2-g");
+
+  p1Input.disabled = mode === "p2";
+  p2Input.disabled = mode === "p1";
+
+  if (mode === "p1") p2Input.value = 0;
+  if (mode === "p2") p1Input.value = 0;
+
+  updateRedemptionPreview();
+}
+
+function getRedemptionAmounts() {
+  const mode = document.getElementById("redemption-player").value;
+  let g1 = Number(document.getElementById("redemption-p1-g").value) || 0;
+  let g2 = Number(document.getElementById("redemption-p2-g").value) || 0;
+
+  if (mode === "p1") g2 = 0;
+  if (mode === "p2") g1 = 0;
+
+  return { g1, g2 };
 }
 
 // Event Listeners
 document.addEventListener("DOMContentLoaded", () => {
   buildBoardDOM();
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = getLocalDateString();
   document.getElementById("turn-date").value = today;
 
   // Tabs
@@ -283,9 +402,10 @@ document.addEventListener("DOMContentLoaded", () => {
     el.addEventListener("change", updateAPSummary);
   });
 
-  // Sync jail checkbox when switching player
+  // Sync holding checkbox when switching player
   document.getElementById("turn-player").addEventListener("change", (e) => {
-    document.getElementById("turn-in-jail").checked = state[e.target.value].inJail;
+    document.getElementById("turn-in-holding").checked = state[e.target.value].inHolding;
+    document.getElementById('turn-holding-label').textContent = `Currently in Holding (${getHoldingEscapeAP(e.target.value)}+ AP escapes; forfeits movement)`;
   });
 
   // Dice Roller Button
@@ -294,7 +414,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const out = document.getElementById("dice-output");
     if (ap < 4) {
       document.getElementById("move-spaces").value = 0;
-      out.textContent = ap === 0 ? "0 AP earned: Sent to Jail (0 spaces)." : "1–3 AP earned: 0 dice rolls (stay put).";
+      out.textContent = ap === 0 ? "0 AP earned: Sent to Holding (0 spaces)." : "1–3 AP earned: 0 dice rolls (stay put).";
       return;
     }
     const d1 = Math.floor(Math.random() * 6) + 1;
@@ -315,29 +435,32 @@ document.addEventListener("DOMContentLoaded", () => {
     const pk = document.getElementById("turn-player").value;
     const otherKey = pk === "p1" ? "p2" : "p1";
     const player = state[pk];
-    const date = document.getElementById("turn-date").value || today;
+    const date = document.getElementById("turn-date").value || getLocalDateString();
     const ap = getSelectedAP();
     const spacesMoved = Number(document.getElementById("move-spaces").value) || 0;
     const isHighAP = document.getElementById("turn-high-ap").checked;
-    const wasInJail = document.getElementById("turn-in-jail").checked;
+    const wasInHolding = document.getElementById("turn-in-holding").checked;
 
     let delta = 0;
     let notes = [];
     let newSpace = player.space;
+    const holdingEscapeAP = getHoldingEscapeAP(pk);
 
-    // 1. Handle Jail Logic
-    if (wasInJail) {
-      if (ap >= 8) {
-        player.inJail = false;
-        notes.push("Escaped Jail with 8+ AP (movement forfeited)");
+    pushHistorySnapshot();
+
+    // 1. Handle holding logic
+    if (wasInHolding) {
+      if (ap >= holdingEscapeAP) {
+        player.inHolding = false;
+        notes.push(`Escaped Holding with ${holdingEscapeAP}+ AP (movement forfeited)`);
       } else {
         delta -= 50;
-        notes.push("Stayed in Jail (-$50G upkeep; need 8+ AP to escape)");
+        notes.push(`Stayed in Holding (-$50G upkeep; need ${holdingEscapeAP}+ AP to escape)`);
       }
     } else if (ap === 0) {
-      player.inJail = true;
+      player.inHolding = true;
       newSpace = 7;
-      notes.push("0 AP -> Sent to Jail (Space 7)");
+      notes.push("0 AP -> Sent to Holding (Space 7)");
     } else if (spacesMoved > 0) {
       // 2. Normal Movement
       const rawNext = player.space + spacesMoved;
@@ -350,7 +473,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (isHighAP && player.bank >= 0) goPay += 200;
         if (ap === 10) goPay *= 2;
         delta += goPay;
-        notes.push(`Passed GO (+$${goPay}G)`);
+        notes.push(`Passed Launch (+$${goPay}G)`);
       }
 
       // 3. Landed Space Effect
@@ -371,14 +494,14 @@ document.addEventListener("DOMContentLoaded", () => {
       delta += tilePay;
 
       if (newSpace === 14) {
-        notes.push("Space 14 Active Recovery -> Roll Chance Die!");
-      } else if (landed.type === "safe" && state.buffs[`${pk}_twoPercent`]) {
-        notes.push("Buffed Safe Stop -> Roll Chance Die!");
+        notes.push("Space 14 Recovery Corner -> Draw Trail Card!");
+      } else if (landed.type === "safe" && newSpace !== 7 && state.buffs[`${pk}_twoPercent`]) {
+        notes.push("Buffed Safe Rest -> Draw Trail Card!");
       }
 
-      // Check Same-Space Co-op Rendezvous
-      if (newSpace !== 0 && newSpace !== 7 && newSpace === state[otherKey].space && !state[otherKey].inJail) {
-        notes.push("CO-OP RENDEZVOUS! Landed on partner's space — roll 7-day mission!");
+      // Check same-space rendezvous trigger
+      if (newSpace !== 0 && newSpace !== 7 && newSpace === state[otherKey].space && !state[otherKey].inHolding) {
+        notes.push("RENDEZVOUS! Landed on partner's space — roll a 7-day challenge!");
       }
     } else {
       notes.push("1–3 AP (0 Rolls, stayed put)");
@@ -405,11 +528,11 @@ document.addEventListener("DOMContentLoaded", () => {
     saveState();
   });
 
-  // Chance Roller
-  document.getElementById("btn-roll-chance").addEventListener("click", () => {
+  // Trail card roller
+  document.getElementById("btn-draw-trail-card").addEventListener("click", () => {
     const roll = Math.floor(Math.random() * 6);
-    const box = document.getElementById("chance-result");
-    box.textContent = `Rolled ${CHANCE_EVENTS[roll]}`;
+    const box = document.getElementById("trail-card-result");
+    box.textContent = `Trail Card: ${CHANCE_EVENTS[roll]}`;
     box.classList.remove("hidden");
   });
 
@@ -419,9 +542,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const pk = document.getElementById("man-player").value;
     const amt = Number(document.getElementById("man-amount").value) || 0;
     const note = document.getElementById("man-note").value.trim();
+    pushHistorySnapshot();
     state[pk].bank += amt;
     state.ledger.unshift({
-      date: today,
+      date: getLocalDateString(),
       playerName: state[pk].name,
       apInfo: "Manual",
       spaceInfo: `#${state[pk].space}`,
@@ -433,78 +557,80 @@ document.addEventListener("DOMContentLoaded", () => {
     saveState();
   });
 
-  // Co-op Mission Controls
-  document.getElementById("btn-roll-coop").addEventListener("click", () => {
+  // Rendezvous challenge controls
+  document.getElementById("btn-roll-challenge").addEventListener("click", () => {
     const roll = String(Math.floor(Math.random() * 6) + 1);
     const deadlineDate = new Date();
     deadlineDate.setDate(deadlineDate.getDate() + 7);
-    state.coop.mission = roll;
-    state.coop.deadline = deadlineDate.toISOString().split("T")[0];
+    state.challenge.mission = roll;
+    state.challenge.deadline = getLocalDateString(deadlineDate);
     saveState();
   });
 
-  document.getElementById("coop-mission-select").addEventListener("change", (e) => {
-    state.coop.mission = e.target.value;
+  document.getElementById("challenge-mission-select").addEventListener("change", (e) => {
+    state.challenge.mission = e.target.value;
     saveState();
   });
 
-  document.getElementById("coop-deadline").addEventListener("change", (e) => {
-    state.coop.deadline = e.target.value;
+  document.getElementById("challenge-deadline").addEventListener("change", (e) => {
+    state.challenge.deadline = e.target.value;
     saveState();
   });
 
-  document.getElementById("btn-coop-win").addEventListener("click", () => {
+  document.getElementById("btn-challenge-win").addEventListener("click", () => {
     const rewards = { "1": 350, "2": 250, "3": 300, "4": 350, "5": 0, "6": 500 };
-    const m = state.coop.mission;
-    if (!m) return alert("Select or roll an active Co-op mission first.");
+    const m = state.challenge.mission;
+    if (!m) return alert("Select or roll an active rendezvous challenge first.");
     const payout = rewards[m] || 0;
+    pushHistorySnapshot();
     ["p1", "p2"].forEach((pk) => {
       if (m === "5") state.buffs[`${pk}_shield`] = true;
       state[pk].bank += payout;
       state.ledger.unshift({
-        date: today,
+        date: getLocalDateString(),
         playerName: state[pk].name,
-        apInfo: "Co-op Win",
+        apInfo: "Challenge Win",
         spaceInfo: `#${state[pk].space}`,
         delta: payout,
         newBank: state[pk].bank,
-        note: m === "5" ? "Co-op #5 Completed: Earned 1 Streak Shield!" : `Co-op #${m} Completed (+$${payout}G)`
+        note: m === "5" ? "Rendezvous #5 completed: earned 1 Streak Shield!" : `Rendezvous #${m} completed (+$${payout}G)`
       });
     });
-    state.coop = { mission: "", deadline: "" };
+    state.challenge = { mission: "", deadline: "" };
     saveState();
   });
 
-  document.getElementById("btn-coop-fail").addEventListener("click", () => {
-    if (!state.coop.mission) return alert("No active Co-op mission to fail.");
+  document.getElementById("btn-challenge-fail").addEventListener("click", () => {
+    if (!state.challenge.mission) return alert("No active rendezvous challenge to fail.");
+    pushHistorySnapshot();
     ["p1", "p2"].forEach((pk) => {
       state[pk].bank -= 150;
       state.ledger.unshift({
-        date: today,
+        date: getLocalDateString(),
         playerName: state[pk].name,
-        apInfo: "Co-op Fail",
+        apInfo: "Challenge Miss",
         spaceInfo: `#${state[pk].space}`,
         delta: -150,
         newBank: state[pk].bank,
-        note: `Co-op #${state.coop.mission} Failed (-$150G penalty)`
+        note: `Rendezvous #${state.challenge.mission} failed (-$150G penalty)`
       });
     });
-    state.coop = { mission: "", deadline: "" };
+    state.challenge = { mission: "", deadline: "" };
     saveState();
   });
 
-  // Cash-Out Form
-  ["co-p1-g", "co-p2-g", "co-player"].forEach((id) => {
-    document.getElementById(id).addEventListener("input", updateCashoutPreview);
+  // Reward redemption form
+  ["redemption-p1-g", "redemption-p2-g", "redemption-player"].forEach((id) => {
+    const eventName = id === "redemption-player" ? "change" : "input";
+    document.getElementById(id).addEventListener(eventName, id === "redemption-player" ? updateRedemptionInputs : updateRedemptionPreview);
   });
 
-  document.getElementById("cashout-form").addEventListener("submit", (e) => {
+  document.getElementById("redemption-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const g1 = Number(document.getElementById("co-p1-g").value) || 0;
-    const g2 = Number(document.getElementById("co-p2-g").value) || 0;
-    const desc = document.getElementById("co-desc").value.trim();
+    const { g1, g2 } = getRedemptionAmounts();
+    const desc = document.getElementById("redemption-desc").value.trim();
 
-    if (g1 <= 0 && g2 <= 0) return alert("Enter a Game Dollar amount above $0G.");
+    if (g1 <= 0 && g2 <= 0) return alert("Enter a bank amount above $0G.");
     if (g1 > 0 && state.p1.bank < g1) return alert(`${state.p1.name} does not have enough positive $G.`);
     if (g2 > 0 && state.p2.bank < g2) return alert(`${state.p2.name} does not have enough positive $G.`);
 
@@ -513,6 +639,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const realUnlocked = (g1 * r1 + g2 * r2).toFixed(2);
 
     const names = [];
+    pushHistorySnapshot();
     if (g1 > 0) {
       state.p1.bank -= g1;
       names.push(`${state.p1.name} ($${g1}G)`);
@@ -522,26 +649,25 @@ document.addEventListener("DOMContentLoaded", () => {
       names.push(`${state.p2.name} ($${g2}G)`);
     }
 
-    state.cashouts.unshift({
-      date: today,
+    state.redemptions.unshift({
+      date: getLocalDateString(),
       who: names.join(" + "),
       gSpent: g1 + g2,
       realUnlocked,
       desc
     });
 
-    document.getElementById("co-p1-g").value = 0;
-    document.getElementById("co-p2-g").value = 0;
-    document.getElementById("co-desc").value = "";
+    document.getElementById("redemption-p1-g").value = 0;
+    document.getElementById("redemption-p2-g").value = 0;
+    document.getElementById("redemption-desc").value = "";
     saveState();
   });
 
   // Undo Last Ledger Entry
   document.getElementById("btn-undo-last").addEventListener("click", () => {
-    if (!state.ledger.length) return;
-    const last = state.ledger.shift();
-    const pk = last.playerName === state.p2.name ? "p2" : "p1";
-    state[pk].bank -= last.delta;
+    if (!state.history.length) return;
+    const previous = state.history.shift();
+    state = mergeStateDefaults(DEFAULT_STATE, { ...previous, history: state.history });
     saveState();
   });
 
@@ -549,11 +675,11 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-export").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `healthy-living-monopoly-backup-${today}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `pursuit-backup-${today}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
   });
 
   document.getElementById("input-import").addEventListener("change", (e) => {
@@ -562,8 +688,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
-        const parsed = JSON.parse(ev.target.result);
-        state = { ...structuredClone(DEFAULT_STATE), ...parsed };
+        const parsed = migrateLegacyStateKeys(JSON.parse(ev.target.result));
+        state = mergeStateDefaults(DEFAULT_STATE, parsed);
         saveState();
         alert("Backup restored successfully!");
       } catch {
@@ -580,6 +706,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  updateRedemptionInputs();
   updateAPSummary();
   renderAll();
 });

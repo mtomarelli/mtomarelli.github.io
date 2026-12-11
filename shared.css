@@ -1,0 +1,76 @@
+:root {
+  --app-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--app-font);
+  line-height: 1.5;
+  background: var(--page-bg, var(--bg, #ffffff));
+  color: var(--page-color, var(--ink, inherit));
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.card {
+  background: var(--card-bg, var(--surface, #ffffff));
+  border: 1px solid var(--card-border, var(--border, #d1d5db));
+  border-radius: var(--card-radius, 10px);
+  padding: var(--card-padding, 1rem);
+  margin-bottom: var(--card-margin-bottom, 1rem);
+  box-shadow: var(--card-shadow, none);
+}
+
+.btn {
+  padding: var(--btn-padding, 0.5rem 0.9rem);
+  border-radius: var(--btn-radius, 6px);
+  font-size: var(--btn-font-size, 0.88rem);
+  font-weight: var(--btn-font-weight, 600);
+  cursor: pointer;
+  border: 1px solid var(--btn-border-color, transparent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--btn-bg, var(--accent, #2563eb));
+  color: var(--btn-color, #ffffff);
+}
+
+.btn-sm {
+  padding: var(--btn-sm-padding, 0.25rem 0.55rem);
+  font-size: var(--btn-sm-font-size, 0.78rem);
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-outline {
+  background: var(--btn-outline-bg, transparent);
+  color: var(--btn-outline-color, inherit);
+  border-color: var(--btn-outline-border, var(--border, #d1d5db));
+}
+
+input[type="text"],
+input[type="number"],
+input[type="date"],
+select {
+  padding: var(--field-padding, 0.45rem 0.6rem);
+  border: 1px solid var(--field-border, var(--border, #d1d5db));
+  border-radius: var(--field-radius, 6px);
+  background: var(--field-bg, #ffffff);
+  color: var(--field-color, inherit);
+  font-size: var(--field-font-size, 0.9rem);
+}
+
+.hidden {
+  display: none !important;
+}

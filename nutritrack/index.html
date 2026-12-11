@@ -16,6 +16,7 @@
   <!-- External Stylesheet -->
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../shared.css" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -32,8 +33,8 @@
   <div id="backupBanner" class="banner-warn hidden">
     <p id="backupBannerText">Weekly reminder: Export a JSON backup to keep your local logs safe.</p>
     <div style="display:flex; gap:6px;">
-      <button class="btn btn-sm btn-warn" onclick="exportBackup()">Backup</button>
-      <button class="btn btn-sm btn-outline" onclick="snoozeBackupBanner()">Later</button>
+      <button class="btn btn-sm btn-warn" id="backupNowBtn">Backup</button>
+      <button class="btn btn-sm btn-outline" id="backupLaterBtn">Later</button>
     </div>
   </div>
 
@@ -67,10 +68,10 @@
     <div class="card">
       <h2>Water Intake</h2>
       <div class="row" style="margin-bottom:0;">
-        <button class="btn btn-blue" style="flex:1" onclick="addWater(8)">+8 oz</button>
-        <button class="btn btn-blue" style="flex:1" onclick="addWater(36)">+36 oz</button>
-        <button class="btn btn-outline" onclick="addWater(-8)">-8 oz</button>
-        <button class="btn btn-outline" onclick="addWater(-36)">-36</button>
+        <button class="btn btn-blue" style="flex:1" id="waterPlus8Btn">+8 oz</button>
+        <button class="btn btn-blue" style="flex:1" id="waterPlus36Btn">+36 oz</button>
+        <button class="btn btn-outline" id="waterMinus8Btn">-8 oz</button>
+        <button class="btn btn-outline" id="waterMinus36Btn">-36</button>
       </div>
     </div>
 
@@ -101,21 +102,21 @@
       <h2>Quick-Add Calories & Macros</h2>
       <div class="row">
         <input type="text" id="quickName" placeholder="Label (e.g., Restaurant lunch)" style="flex:2" />
-        <input type="number" id="quickCal" placeholder="kcal *" style="flex:1" onkeydown="if(event.key==='Enter') logQuickAdd()" />
+        <input type="number" id="quickCal" placeholder="kcal *" style="flex:1" />
       </div>
       <div class="row">
         <input type="number" id="quickP" placeholder="Protein (g)" />
         <input type="number" id="quickC" placeholder="Carbs (g)" />
         <input type="number" id="quickF" placeholder="Fat (g)" />
       </div>
-      <button class="btn" style="width:100%" onclick="logQuickAdd()">Log Quick Entry</button>
+      <button class="btn" style="width:100%" id="quickAddBtn">Log Quick Entry</button>
     </div>
 
     <!-- Camera UPC Barcode Scanner Card (Open Food Facts v2 API) -->
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <h2 style="margin:0;">UPC Barcode Scanner</h2>
-        <button class="btn btn-sm btn-blue" id="scanToggleBtn" onclick="toggleBarcodeScanner()">Scan Barcode</button>
+        <button class="btn btn-sm btn-blue" id="scanToggleBtn">Scan Barcode</button>
       </div>
       <div id="scannerContainer" class="scanner-box hidden">
         <video id="scannerVideo" playsinline muted></video>
@@ -134,9 +135,9 @@
           <option value="off">Open Food Facts</option>
           <option value="usda">USDA Generic</option>
         </select>
-        <input type="text" id="searchInput" placeholder="e.g., Greek yogurt, chicken..." onkeydown="if(event.key==='Enter') searchOnlineFood()" />
+          <input type="text" id="searchInput" placeholder="e.g., Greek yogurt, chicken..." />
       </div>
-      <button class="btn" style="width:100%" onclick="searchOnlineFood()">Search Online</button>
+      <button class="btn" style="width:100%" id="searchFoodBtn">Search Online</button>
       <div id="searchStatus" class="item-meta" style="margin-top:8px;"></div>
       <div id="searchResults" style="margin-top:10px;"></div>
     </div>
@@ -163,9 +164,9 @@
             <option value="off">Open Food Facts</option>
             <option value="usda">USDA Generic</option>
           </select>
-          <input type="text" id="ingSearchInput" placeholder="Search ingredient (e.g., oats, whey)..." onkeydown="if(event.key==='Enter') searchRecipeIngredient()" />
+          <input type="text" id="ingSearchInput" placeholder="Search ingredient (e.g., oats, whey)..." />
         </div>
-        <button class="btn btn-blue btn-sm" style="width:100%" onclick="searchRecipeIngredient()">Find Ingredient Online</button>
+        <button class="btn btn-blue btn-sm" style="width:100%" id="searchIngredientBtn">Find Ingredient Online</button>
         <div id="ingSearchStatus" class="item-meta" style="margin-top:6px;"></div>
         <div id="ingSearchResults" style="margin-top:6px;"></div>
       </div>
@@ -181,14 +182,14 @@
           <input type="number" id="ingP" placeholder="Protein (g)" />
           <input type="number" id="ingC" placeholder="Carbs (g)" />
           <input type="number" id="ingF" placeholder="Fat (g)" />
-          <button class="btn btn-outline" onclick="addIngredientToDraft()">+</button>
+          <button class="btn btn-outline" id="addIngredientBtn">+</button>
         </div>
       </div>
 
       <!-- Draft Ingredient List and Save Button -->
       <div id="recipeDraftSummary" class="item-meta" style="margin-bottom:6px;"></div>
       <div id="draftIngredients" style="margin-bottom:10px;"></div>
-      <button class="btn" style="width:100%" onclick="saveCustomRecipe()">Save Custom Food</button>
+      <button class="btn" style="width:100%" id="saveCustomFoodBtn">Save Custom Food</button>
     </div>
   </div>
 
@@ -201,12 +202,12 @@
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px;">
         <h2 style="margin:0;">Historical Averages</h2>
         <div style="display:flex; gap:6px; align-items:center;">
-          <select id="historyRange" style="width:auto; padding:6px 10px;" onchange="renderHistory()">
+          <select id="historyRange" style="width:auto; padding:6px 10px;">
             <option value="7">Last 7 Days</option>
             <option value="30">Last 30 Days</option>
             <option value="all">All Logged Days</option>
           </select>
-          <button class="btn btn-sm btn-blue" onclick="exportHistoryCSV()">Export CSV</button>
+          <button class="btn btn-sm btn-blue" id="exportHistoryBtn">Export CSV</button>
         </div>
       </div>
       <div class="grid-3">
@@ -250,7 +251,7 @@
       <h2>Weight Tracker</h2>
       <div class="row">
         <input type="number" id="weightInput" step="0.1" placeholder="Weight (lbs)" />
-        <button class="btn" onclick="logWeight()">Log Weight</button>
+        <button class="btn" id="logWeightBtn">Log Weight</button>
       </div>
       <canvas id="weightChart" width="500" height="160"></canvas>
       <div id="weightHistory" style="margin-top:12px;"></div>
@@ -262,18 +263,18 @@
       <div class="row">
         <div style="flex:1">
           <label class="item-meta">Daily Calorie Goal</label>
-          <input type="number" id="goalCal" onchange="saveGoals()" />
+          <input type="number" id="goalCal" />
         </div>
         <div style="flex:1">
           <label class="item-meta">Daily Water Goal (oz)</label>
-          <input type="number" id="goalWater" onchange="saveGoals()" />
+          <input type="number" id="goalWater" />
         </div>
       </div>
 
       <div class="row" style="margin-top:12px;">
-        <button class="btn" style="flex:1" onclick="exportBackup()">Export JSON Backup</button>
-        <button class="btn btn-outline" style="flex:1" onclick="triggerImport()">Import JSON Backup</button>
-        <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="importBackup(event)" />
+        <button class="btn" style="flex:1" id="exportBackupBtn">Export JSON Backup</button>
+        <button class="btn btn-outline" style="flex:1" id="importBackupBtn">Import JSON Backup</button>
+        <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" />
       </div>
       <div id="backupStatusMeta" class="item-meta" style="margin-top:6px;"></div>
     </div>
@@ -283,23 +284,25 @@
 
 <!-- BOTTOM NAVIGATION BAR -->
 <nav class="tab-bar">
-  <button class="tab-btn active" id="nav-today" onclick="switchTab('today')">Today</button>
-  <button class="tab-btn" id="nav-search" onclick="switchTab('search')">Food</button>
-  <button class="tab-btn" id="nav-history" onclick="switchTab('history')">History</button>
-  <button class="tab-btn" id="nav-weight" onclick="switchTab('weight')">Weight & Goals</button>
+  <button class="tab-btn active" id="nav-today">Today</button>
+  <button class="tab-btn" id="nav-search">Food</button>
+  <button class="tab-btn" id="nav-history">History</button>
+  <button class="tab-btn" id="nav-weight">Weight & Goals</button>
 </nav>
+
+<div id="appModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-card">
+    <h2 id="modalTitle" class="modal-title"></h2>
+    <p id="modalMessage" class="modal-message"></p>
+    <div id="modalFields" class="modal-fields"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" id="modalCancelBtn">Cancel</button>
+      <button type="button" class="btn" id="modalConfirmBtn">OK</button>
+    </div>
+  </div>
+</div>
 
 <!-- External Application Logic -->
   <script src="./app.js"></script>
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        // Make sure there is NO leading slash ("/sw.js") here
-        navigator.serviceWorker.register("./sw.js", { scope: "./" })
-          .then((reg) => console.log("NutriTrack SW registered at scope:", reg.scope))
-          .catch((err) => console.error("SW registration failed:", err));
-      });
-    }
-  </script>
 </body>
 </html>

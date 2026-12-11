@@ -12,18 +12,23 @@
   --gold-light: #fef3c7;
   --p1: #0284c7;
   --p2: #9333ea;
-}
-
-* {
-  box-sizing: border-box;
+  --card-bg: var(--surface);
+  --card-border: var(--border);
+  --card-radius: 10px;
+  --card-padding: 1.15rem;
+  --card-margin-bottom: 1.25rem;
+  --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  --field-bg: #ffffff;
+  --field-color: var(--ink);
 }
 
 body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: var(--bg);
-  color: var(--ink);
-  line-height: 1.5;
+}
+
+.btn {
+  --btn-bg: #ffffff;
+  --btn-color: var(--ink);
+  --btn-border-color: var(--border);
 }
 
 /* Header & Navigation */
@@ -96,16 +101,6 @@ body {
 
 .tab-panel.active {
   display: block;
-}
-
-/* Cards & Layout */
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 1.15rem;
-  margin-bottom: 1.25rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .player-cards {
@@ -200,7 +195,7 @@ body {
   color: var(--crimson);
 }
 
-/* 8x8 Monopoly Grid */
+/* 8x8 Pursuit board grid */
 .board-wrapper {
   overflow-x: auto;
 }
@@ -317,7 +312,7 @@ body {
   font-size: 0.78rem;
 }
 
-.coop-box {
+.challenge-box {
   background: #f8fafc;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -325,7 +320,7 @@ body {
   margin-top: 0.5rem;
 }
 
-.coop-header {
+.challenge-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -334,13 +329,13 @@ body {
   color: var(--crimson);
 }
 
-.coop-controls {
+.challenge-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
 }
 
-.coop-controls select {
+.challenge-controls select {
   flex: 1 1 260px;
   font-size: 0.8rem;
   padding: 0.3rem;
@@ -367,16 +362,6 @@ body {
   font-size: 0.85rem;
   font-weight: 600;
   gap: 0.25rem;
-}
-
-input[type="text"],
-input[type="number"],
-input[type="date"],
-select {
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-size: 0.9rem;
 }
 
 .habit-checklist {
@@ -444,22 +429,6 @@ select {
   font-size: 0.83rem !important;
 }
 
-/* Buttons */
-.btn {
-  padding: 0.5rem 0.9rem;
-  border-radius: 6px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  cursor: pointer;
-  border: 1px solid transparent;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.btn-block { width: 100%; }
-.btn-sm { padding: 0.25rem 0.55rem; font-size: 0.78rem; }
-
 .btn-primary { background: var(--emerald); color: #fff; }
 .btn-primary:hover { background: #0d5f59; }
 
@@ -467,11 +436,7 @@ select {
 .btn-success { background: #15803d; color: #fff; }
 .btn-danger { background: var(--crimson); color: #fff; }
 
-.btn-outline {
-  background: #fff;
-  color: var(--ink);
-  border-color: var(--border);
-}
+.btn-outline { --btn-outline-bg: #fff; --btn-outline-color: var(--ink); }
 
 .header-actions .btn-outline {
   background: rgba(255, 255, 255, 0.15);
@@ -494,7 +459,6 @@ select {
   font-size: 0.88rem;
 }
 
-.hidden { display: none; }
 .divider { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
 .helper-text { font-size: 0.83rem; color: var(--muted); margin: 0.25rem 0 0.65rem; }
 .mt-1 { margin-top: 1rem; }
@@ -523,7 +487,7 @@ select {
   background: #f8fafc;
 }
 
-.cashout-grid {
+.redemption-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 0.65rem;
@@ -531,7 +495,7 @@ select {
   margin-bottom: 0.75rem;
 }
 
-.cashout-grid label {
+.redemption-grid label {
   display: flex;
   flex-direction: column;
   font-size: 0.82rem;

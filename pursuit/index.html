@@ -3,23 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Healthy Living Monopoly</title>
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Pursuit" />
+  <title>Pursuit</title>
+  <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="../shared.css" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <header class="app-header">
     <div class="header-inner">
       <div style="display:flex; align-items:center; gap:0.75rem;">
-      <img src="./icon.svg" alt="Healthy Living Monopoly" width="44" height="44" />
-      <div>
-        <h1>Healthy Living Monopoly</h1>
-        <p class="subtitle">Hard Mode Edition — Interactive Board, Tracker &amp; Rulebook</p>
-      </div>
-    </div>
-      <div>
-        <h1>Healthy Living Monopoly</h1>
-        <p class="subtitle">Hard Mode Edition — Interactive Board, Tracker &amp; Rulebook</p>
+        <img src="./icon.svg" alt="Pursuit" width="44" height="44" />
+        <div>
+        <h1>Pursuit</h1>
+        <p class="subtitle">Shared wellness board, daily tracker, and field guide</p>
+        </div>
       </div>
       <div class="header-actions">
         <button id="btn-export" class="btn btn-outline" title="Download JSON Backup">Export Backup</button>
@@ -31,9 +34,9 @@
       </div>
     </div>
     <nav class="tab-bar" role="tablist">
-      <button class="tab-btn active" data-tab="tracker" role="tab">Board &amp; Daily Logger</button>
-      <button class="tab-btn" data-tab="ledger" role="tab">Bank &amp; Cash-Out Ledger</button>
-      <button class="tab-btn" data-tab="rules" role="tab">Hard Mode Rules</button>
+      <button class="tab-btn active" data-tab="tracker" role="tab">Board &amp; Daily Run</button>
+      <button class="tab-btn" data-tab="ledger" role="tab">Rewards &amp; Ledger</button>
+      <button class="tab-btn" data-tab="rules" role="tab">Field Guide</button>
     </nav>
   </header>
 
@@ -45,7 +48,7 @@
         <div class="card player-card" id="p1-card">
           <div class="player-card-header">
             <input type="text" id="p1-name" class="player-name-input" value="Player 1" aria-label="Player 1 Name" />
-            <span class="badge badge-p1" id="p1-space-badge">Space 0 • GO</span>
+            <span class="badge badge-p1" id="p1-space-badge">Space 0 • Launch</span>
           </div>
           <div class="stats-grid">
             <div class="stat-box">
@@ -53,11 +56,11 @@
               <span class="stat-value" id="p1-bank">$0G</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">Cash-Out Rate</span>
+              <span class="stat-label">Reward Rate</span>
               <span class="stat-value" id="p1-rate">1%</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">Real Reward Value</span>
+              <span class="stat-label">Unlocked Reward Value</span>
               <span class="stat-value highlight-green" id="p1-real">$0.00</span>
             </div>
           </div>
@@ -67,7 +70,7 @@
         <div class="card player-card" id="p2-card">
           <div class="player-card-header">
             <input type="text" id="p2-name" class="player-name-input" value="Player 2" aria-label="Player 2 Name" />
-            <span class="badge badge-p2" id="p2-space-badge">Space 0 • GO</span>
+            <span class="badge badge-p2" id="p2-space-badge">Space 0 • Launch</span>
           </div>
           <div class="stats-grid">
             <div class="stat-box">
@@ -75,11 +78,11 @@
               <span class="stat-value" id="p2-bank">$0G</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">Cash-Out Rate</span>
+              <span class="stat-label">Reward Rate</span>
               <span class="stat-value" id="p2-rate">1%</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">Real Reward Value</span>
+              <span class="stat-label">Unlocked Reward Value</span>
               <span class="stat-value highlight-green" id="p2-real">$0.00</span>
             </div>
           </div>
@@ -92,7 +95,7 @@
         <div class="board-grid" id="board-grid">
           <!-- Perimeter tiles injected by app.js -->
           <div class="board-hub">
-            <h3>Active Buffs &amp; Streak Tracker</h3>
+            <h3>Active Buffs &amp; Streaks</h3>
             <table class="hub-table">
               <thead>
                 <tr>
@@ -154,15 +157,15 @@
               </tbody>
             </table>
 
-            <!-- Active Co-op Mission Box -->
-            <div class="coop-box">
-              <div class="coop-header">
-                <strong>7-Day Co-op Rendezvous Mission</strong>
-                <button type="button" id="btn-roll-coop" class="btn btn-sm">Roll Mission (1d6)</button>
+            <!-- Active Rendezvous Challenge Box -->
+            <div class="challenge-box">
+              <div class="challenge-header">
+                <strong>7-Day Rendezvous Challenge</strong>
+                <button type="button" id="btn-roll-challenge" class="btn btn-sm">Roll Challenge (1d6)</button>
               </div>
-              <div class="coop-controls">
-                <select id="coop-mission-select">
-                  <option value="">-- No Active Mission --</option>
+              <div class="challenge-controls">
+                <select id="challenge-mission-select">
+                  <option value="">-- No Active Challenge --</option>
                   <option value="1">1: Consistency Pact (Both 6+ AP on 5/7 days -> +$350G / -$150G)</option>
                   <option value="2">2: Pack Walk (10 combined Dog Walks in 7d -> +$250G +2 sp / -$150G)</option>
                   <option value="3">3: Clean Kitchen (Both Dinner+No Sugar 5/7d -> +$300G / -$150G)</option>
@@ -170,9 +173,9 @@
                   <option value="5">5: Team Century (95+ combined AP in 7d -> Streak Shield / -$150G)</option>
                   <option value="6">6: All-Star Week (Both hit two 10 AP days in 7d -> +$500G +1 Roll / -$150G)</option>
                 </select>
-                <input type="date" id="coop-deadline" title="7-Day Deadline" />
-                <button type="button" id="btn-coop-win" class="btn btn-sm btn-success">Complete (+$G)</button>
-                <button type="button" id="btn-coop-fail" class="btn btn-sm btn-danger">Fail (-$150G)</button>
+                <input type="date" id="challenge-deadline" title="7-Day Deadline" />
+                <button type="button" id="btn-challenge-win" class="btn btn-sm btn-success">Complete Challenge</button>
+                <button type="button" id="btn-challenge-fail" class="btn btn-sm btn-danger">Miss Challenge</button>
               </div>
             </div>
           </div>
@@ -182,7 +185,7 @@
       <!-- Daily Achievement Logger & Dice Roller -->
       <div class="two-col">
         <div class="card">
-          <h3>Log Daily Achievement Points (AP)</h3>
+          <h3>Log Daily Progress (AP)</h3>
           <form id="turn-form">
             <div class="form-row">
               <label>
@@ -238,7 +241,7 @@
 
             <div class="ap-summary-bar">
               <span>Total AP: <strong id="calc-ap">0</strong> / 10</span>
-              <span>Earned Roll: <strong id="calc-dice">0 Rolls (Jail)</strong></span>
+              <span>Earned Roll: <strong id="calc-dice">0 Rolls (Holding)</strong></span>
             </div>
 
             <div class="dice-controls">
@@ -253,11 +256,11 @@
             <div class="form-row">
               <label class="checkbox-inline">
                 <input type="checkbox" id="turn-high-ap" />
-                Highest AP today (2x GO bonus if passing Space 0)
+                Highest AP today (2x Launch bonus if passing Space 0)
               </label>
               <label class="checkbox-inline">
-                <input type="checkbox" id="turn-in-jail" />
-                Currently in Jail (8+ AP escapes; forfeits movement)
+                <input type="checkbox" id="turn-in-holding" />
+                <span id="turn-holding-label">Currently in Holding (8+ AP escapes; forfeits movement)</span>
               </label>
             </div>
 
@@ -265,19 +268,19 @@
           </form>
         </div>
 
-        <!-- Quick Adjustments & Chance Roller -->
+        <!-- Quick Adjustments & Trail Card Roller -->
         <div class="card">
-          <h3>Chance Roller &amp; Manual Adjustments</h3>
-          <div class="chance-box">
-            <p class="helper-text">Triggered on <strong>Space 14</strong>, a <strong>Safe Rest Stop</strong> (with 2% Buff active), or a <strong>1% Weight / NSV Milestone</strong>.</p>
-            <button type="button" id="btn-roll-chance" class="btn btn-secondary btn-block">Roll Chance Die (1d6)</button>
-            <div id="chance-result" class="alert-box hidden"></div>
+          <h3>Trail Card Roller &amp; Manual Adjustments</h3>
+          <div class="trail-card-box">
+            <p class="helper-text">Triggered on <strong>Space 14</strong>, a <strong>Safe Rest</strong> at spaces <strong>10, 17, or 21</strong> (with 2% Buff active), or a <strong>1% Weight / NSV Milestone</strong>.</p>
+            <button type="button" id="btn-draw-trail-card" class="btn btn-secondary btn-block">Draw Trail Card (1d6)</button>
+            <div id="trail-card-result" class="alert-box hidden"></div>
           </div>
 
           <hr class="divider" />
 
-          <h4>Manual Bank / Space Adjustment</h4>
-          <p class="helper-text">Use for Chance payouts, NSV Milestones (+$500G), Sunday anti-hoarding upkeep (-$100G), or Jail daily upkeep (-$50G).</p>
+          <h4>Manual Bank Adjustment</h4>
+          <p class="helper-text">Use for trail-card payouts, NSV milestones (+$500G), Sunday anti-hoarding upkeep (-$100G), or holding upkeep (-$50G).</p>
           <form id="manual-form">
             <div class="form-row">
               <label>
@@ -295,7 +298,7 @@
             <div class="form-row">
               <label>
                 Note / Reason
-                <input type="text" id="man-note" placeholder="e.g., Milestone +$500G or Jail upkeep -$50G" required />
+                <input type="text" id="man-note" placeholder="e.g., Milestone +$500G or Holding upkeep -$50G" required />
               </label>
             </div>
             <button type="submit" class="btn btn-outline btn-block">Record Manual Entry</button>
@@ -304,18 +307,18 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 2: LEDGER & CASH-OUT ==================== -->
+    <!-- ==================== TAB 2: LEDGER & REDEMPTIONS ==================== -->
     <section id="tab-ledger" class="tab-panel">
       <div class="card">
-        <h3>Redeem Reward (Use-It-or-Lose-It Cash-Out)</h3>
+        <h3>Redeem Reward</h3>
         <p class="helper-text">
           Standard Rate: <strong>$100G = $1.00</strong> (1%) &nbsp;|&nbsp; With 3-Day 6+ AP Streak Buff: <strong>$100G = $2.00</strong> (2%).<br />
           Your unlocked real balance must cover the full reward cost, and any leftover remainder vanishes.
         </p>
-        <form id="cashout-form" class="cashout-grid">
+        <form id="redemption-form" class="redemption-grid">
           <label>
             Player(s)
-            <select id="co-player">
+            <select id="redemption-player">
               <option value="p1">Player 1 Only</option>
               <option value="p2">Player 2 Only</option>
               <option value="both">Pool Both Players</option>
@@ -323,21 +326,21 @@
           </label>
           <label>
             P1 Bank $G to Spend
-            <input type="number" id="co-p1-g" min="0" step="50" value="0" />
+              <input type="number" id="redemption-p1-g" min="0" step="50" value="0" />
           </label>
           <label>
             P2 Bank $G to Spend
-            <input type="number" id="co-p2-g" min="0" step="50" value="0" />
+              <input type="number" id="redemption-p2-g" min="0" step="50" value="0" />
           </label>
           <label>
             Reward Purchased
-            <input type="text" id="co-desc" placeholder="e.g., Thai Takeout Night ($45)" required />
+              <input type="text" id="redemption-desc" placeholder="e.g., Thai Takeout Night ($45)" required />
           </label>
-          <button type="submit" class="btn btn-primary">Cash Out $G</button>
+          <button type="submit" class="btn btn-primary">Redeem $G</button>
         </form>
-        <p id="co-preview" class="helper-text"></p>
+        <p id="redemption-preview" class="helper-text"></p>
 
-        <h4>Cash-Out History</h4>
+        <h4>Reward History</h4>
         <div class="table-responsive">
           <table class="data-table">
             <thead>
@@ -349,15 +352,15 @@
                 <th>Reward Purchased</th>
               </tr>
             </thead>
-            <tbody id="cashout-tbody"></tbody>
+            <tbody id="redemption-tbody"></tbody>
           </table>
         </div>
       </div>
 
       <div class="card">
         <div class="card-header-flex">
-          <h3>Daily Activity &amp; Bank Ledger</h3>
-          <button type="button" id="btn-undo-last" class="btn btn-sm btn-outline">Undo Last Entry</button>
+          <h3>Daily Run Ledger</h3>
+          <button type="button" id="btn-undo-last" class="btn btn-sm btn-outline">Undo Last Action</button>
         </div>
         <div class="table-responsive">
           <table class="data-table">
@@ -378,19 +381,20 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 3: HARD MODE RULES ==================== -->
+    <!-- ==================== TAB 3: FIELD GUIDE ==================== -->
     <section id="tab-rules" class="tab-panel">
       <div class="card rules-doc">
-        <h2>1. Core Objective, Currency &amp; Reward Conversion</h2>
+        <h2>1. Mission, Bank &amp; Reward Conversion</h2>
         <ul>
-          <li><strong>No Bankruptcy:</strong> Players can never go bankrupt. Landing on negative setback spaces can push your balance below <code>$0G</code>; you simply earn your way back into positive numbers.</li>
-          <li><strong>Overdraft Restriction:</strong> While your bank balance is negative (below <code>$0G</code>), you cannot cash out real dollars and your Passing GO bonus is cut in half (<code>$200G</code> instead of <code>$400G</code>) until you return to <code>$0G</code> or higher.</li>
-          <li><strong>1% Base Conversion Rate (<code>$100G = $1.00</code>):</strong> Every <code>$100G</code> in your bank equals <code>$1.00</code> toward takeout, a date night, or a personal treat. With the 3-Day Streak Buff active, the rate doubles to 2% (<code>$100G = $2.00</code>).</li>
-          <li><strong>Use-It-or-Lose-It Cash-Out Rule:</strong> Players may pool funds together or spend individually. Your unlocked real-dollar balance must cover the full cost of the item, and any unspent remainder vanishes.</li>
+          <li><strong>Pursuit Goal:</strong> Score your daily habits, move around the route, stack game-bank dollars, and convert that progress into real-world rewards.</li>
+          <li><strong>No Bankruptcy:</strong> Negative spaces can push your balance below <code>$0G</code>; you stay in the game and earn your way back.</li>
+          <li><strong>Overdraft Restriction:</strong> While below <code>$0G</code>, you cannot redeem real rewards and your Launch payout is reduced to <code>+$200G</code>.</li>
+          <li><strong>Base Reward Rate:</strong> Every <code>$100G</code> in your bank equals <code>$1.00</code> in reward value. With the 3-day streak buff active, the rate doubles to 2%.</li>
+          <li><strong>Use-It-or-Lose-It Redemption:</strong> Reward redemptions must be covered in full; any leftover unlocked value disappears after the purchase.</li>
         </ul>
 
-        <h2>2. Daily Achievement Points (AP) &amp; Earned Dice Rolls</h2>
-        <p>Tally your completed daily habits each evening (capped at <strong>10 AP/day</strong>):</p>
+        <h2>2. Daily AP &amp; Movement</h2>
+        <p>Tally completed habits each day. Daily AP is capped at <strong>10</strong>.</p>
         <table class="data-table">
           <thead>
             <tr>
@@ -418,24 +422,37 @@
             </tr>
           </thead>
           <tbody>
-            <tr><td><strong>0 AP (Zero Goals)</strong></td><td>0 Rolls &rarr; JAIL</td><td>Go straight to Jail (Space 7). Lose <code>-$50G/day</code> upkeep; requires an <strong>8+ AP</strong> day to escape (forfeiting movement that day).</td></tr>
-            <tr><td><strong>1 – 3 AP</strong></td><td>0 Rolls</td><td>Stay on your current space (not sent to Jail, but no forward movement).</td></tr>
+            <tr><td><strong>0 AP (Zero Goals)</strong></td><td>0 Rolls &rarr; HOLDING</td><td>Go straight to Holding (Space 7). Lose <code>-$50G/day</code> upkeep until you escape with an <strong>8+ AP</strong> day, or <strong>6+ AP</strong> with Hydration Carryover.</td></tr>
+            <tr><td><strong>1 – 3 AP</strong></td><td>0 Rolls</td><td>Stay on your current space (not sent to Holding, but no forward movement).</td></tr>
             <tr><td><strong>4 – 7 AP</strong></td><td>1 Die (1d6)</td><td>Roll one 6-sided die and advance 1–6 spaces.</td></tr>
             <tr><td><strong>8 – 9 AP</strong></td><td>2 Dice (2d6)</td><td>Roll two 6-sided dice and advance 2–12 spaces.</td></tr>
-            <tr><td><strong>10 AP (Perfect Day)</strong></td><td>2 Dice + 2x Pay</td><td>Roll 2d6 AND any <code>+$G</code> space (or GO bonus) landed on today pays <strong>2x</strong>!</td></tr>
+            <tr><td><strong>10 AP (Perfect Day)</strong></td><td>2 Dice + 2x Pay</td><td>Roll 2d6 AND any <code>+$G</code> space (or Launch bonus) landed on today pays <strong>2x</strong>!</td></tr>
           </tbody>
         </table>
 
-        <h2>3. Passing GO, Board Spaces &amp; Economy Rules</h2>
+        <h2>3. Route Rules &amp; Economy</h2>
         <ul>
-          <li><strong>Passing GO (Space 0 — <code>+$400G</code>):</strong> Passing or landing on Space 0 awards <code>+$400G</code> (<code>+$200G</code> if your bank is negative). If you pass GO on a day where you hold the higher AP score between both players (or tie at 10 AP), earn <code>+$200G</code> extra (<code>+$600G</code> total).</li>
-          <li><strong>Safe Rest Stops (Spaces 7, 10, 17, 21 — <code>$0G</code>):</strong> Zero penalty. If your 2% Streak Buff is active when you land on a Safe Rest Stop, trigger a Chance Roll.</li>
-          <li><strong>Space 14 Corner (Active Recovery — <code>+$150G</code> + Chance Roll):</strong> Landing on Space 14 awards <code>+$150G</code> AND immediately triggers a Chance Roll.</li>
-          <li><strong>Underdog Catch-Up ("Bank Heist"):</strong> If one player trails by more than <code>$1,000G</code>, all <code>+$G</code> space payouts for the trailing player are boosted by <code>+$50G</code> until the gap closes within <code>$500G</code>.</li>
-          <li><strong>Anti-Hoarding Maintenance Fee:</strong> Once your bank exceeds <code>$3,000G</code>, a <code>-$100G</code> weekly upkeep fee applies every Sunday night unless you cash in or log at least 50 AP that week.</li>
+          <li><strong>Launch (Space 0):</strong> Passing or landing on Launch pays <code>+$400G</code> (<code>+$200G</code> while overdrafted). Add <code>+$200G</code> if you also had the stronger AP day. Hydration Carryover adds another <code>+$100G</code>.</li>
+          <li><strong>Safe Rest:</strong> Spaces 10, 17, and 21 do not change your bank. If your 2% streak buff is active, Safe Rest also triggers a Trail Card draw.</li>
+          <li><strong>Reset Zone / Holding (Space 7):</strong> Landing here normally is neutral. A 0 AP day also sends you here as Holding, where you stay until an escape day breaks you out.</li>
+          <li><strong>Recovery Corner:</strong> Space 14 awards <code>+$150G</code> and always draws a Trail Card.</li>
+          <li><strong>Underdog Boost:</strong> If one player trails by more than <code>$1,000G</code>, their positive tile payouts gain an extra <code>+$50G</code> until the gap narrows.</li>
+          <li><strong>Anti-Hoarding Maintenance Fee:</strong> Once your bank exceeds <code>$3,000G</code>, a <code>-$100G</code> weekly upkeep fee applies every Sunday night unless you redeem a reward or log at least 50 AP that week.</li>
         </ul>
 
-        <h2>4. Streak Buffs &amp; 4-Week Seasonal Rule Mutations</h2>
+        <h2>4. Board Route Reference</h2>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Space</th>
+              <th>Tile</th>
+              <th>Field Guide Note</th>
+            </tr>
+          </thead>
+          <tbody id="board-guide-tbody"></tbody>
+        </table>
+
+        <h2>5. Buffs &amp; Seasonal Rule Mutations</h2>
         <table class="data-table">
           <thead>
             <tr>
@@ -445,20 +462,20 @@
             </tr>
           </thead>
           <tbody>
-            <tr><td><strong>2% Cash-Out Multiplier</strong></td><td>Score 6+ AP for 3 consecutive days.</td><td>Conversion rate doubles from 1% to 2% until a day dips below 6 AP.</td></tr>
+            <tr><td><strong>2% Reward Multiplier</strong></td><td>Score 6+ AP for 3 consecutive days.</td><td>Conversion rate doubles from 1% to 2% until a day dips below 6 AP.</td></tr>
             <tr><td><strong>Guilt-Free Night</strong></td><td>14 consecutive days of No Sugar / Zero Alcohol.</td><td>Enjoy 1 night of sugar OR alcohol while keeping 1 AP (both forfeits 1 AP). Resets 14-day count.</td></tr>
             <tr><td><strong>Weekend Anchor</strong></td><td>Score 8+ AP on both Thursday and Friday.</td><td>4 AP counts as 6 AP on either Saturday or Sunday to protect your 2% conversion streak.</td></tr>
-            <tr><td><strong>Hydration Carryover</strong></td><td>Hit Hydration (1 AP) for 7 consecutive days.</td><td>For the next 7 days, GO pays <code>+$100G</code> extra and Jail breakout drops from 8 AP to 6 AP.</td></tr>
+            <tr><td><strong>Hydration Carryover</strong></td><td>Hit Hydration (1 AP) for 7 consecutive days.</td><td>For the next 7 days, Launch pays <code>+$100G</code> extra and Holding breakout drops from 8 AP to 6 AP.</td></tr>
             <tr><td><strong>Double-Up Workout</strong></td><td>Complete 4 workouts in a Mon–Sun week.</td><td>Your next workout earns 5 AP instead of 3 AP (still capped at 10 AP total).</td></tr>
-            <tr><td><strong>Drafting Slipstream</strong></td><td>End turn 1 or 2 spaces behind your partner.</td><td>Next day, if you score 6+ AP, advance +1 bonus space (can trigger a Co-op Rendezvous).</td></tr>
+            <tr><td><strong>Drafting Slipstream</strong></td><td>End turn 1 or 2 spaces behind your partner.</td><td>Next day, if you score 6+ AP, advance +1 bonus space (can trigger a Rendezvous Challenge).</td></tr>
             <tr><td><strong>Meal Prep Auto-Pilot</strong></td><td>5 straight days of Preplanned Dinner + Calorie Goal.</td><td>Earn 1 pass (valid 14 days) to order healthy takeout OR cook a different meal within calorie budget and keep 1 AP.</td></tr>
-            <tr><td><strong>Scale / NSV Milestone</strong></td><td>Lose 1% body weight, drop a belt notch, or hit a PR.</td><td>Immediately collect <code>+$500G</code> plus 1 free Chance Roll.</td></tr>
+            <tr><td><strong>Scale / NSV Milestone</strong></td><td>Lose 1% body weight, drop a belt notch, or hit a PR.</td><td>Immediately collect <code>+$500G</code> plus 1 free Trail Card draw.</td></tr>
           </tbody>
         </table>
         <p class="mt-1"><strong>4-Week Seasonal Rule Mutations:</strong> Every 4 weeks, rotate one house rule: <em>Cycle 2 (Step Wars: higher weekly dog-walk total gets +$200G Sunday bonus)</em> | <em>Cycle 3 (Hydration Multiplier: 7-day hydration streak adds +1 AP on Day 8)</em> | <em>Cycle 4 (Reverse Direction: move counter-clockwise)</em>.</p>
 
-        <h2>5. High-Stakes Same-Space Co-op Rendezvous (7-Day Window)</h2>
-        <p>When one player ends their move on the exact numbered space occupied by the other (excluding GO and Jail), roll 1 die to assign a shared 7-Day Team Mission. Failing forfeits <code>-$150G</code> each:</p>
+        <h2>6. Rendezvous Challenges</h2>
+        <p>When one player ends their move on the exact numbered space occupied by the other (excluding Launch and Holding), roll 1 die to assign a shared 7-day challenge. Failing forfeits <code>-$150G</code> each:</p>
         <table class="data-table">
           <thead>
             <tr>
@@ -478,12 +495,12 @@
           </tbody>
         </table>
 
-        <h2>6. Chance Roll Triggers</h2>
+        <h2>7. Trail Card Triggers</h2>
         <table class="data-table">
           <thead>
             <tr>
               <th>Die</th>
-              <th>Chance Card Event</th>
+              <th>Trail Card Event</th>
               <th>Effect</th>
             </tr>
           </thead>
@@ -491,8 +508,8 @@
             <tr><td>1</td><td><strong>Meal Prep Dividend</strong></td><td>Collect <code>+$200G</code> immediately if tomorrow's dinner is already planned.</td></tr>
             <tr><td>2</td><td><strong>Tactical Draft</strong></td><td>Jump forward to your partner's space (if behind) and collect that tile's effect.</td></tr>
             <tr><td>3</td><td><strong>Double-Or-Nothing</strong></td><td>Wager up to <code>$300G</code> from your bank: hit 8+ AP tomorrow to double it, or lose the wager.</td></tr>
-            <tr><td>4</td><td><strong>Restaurant Scout</strong></td><td>Claim automatic restaurant/cuisine selection power for the next pooled cash-in.</td></tr>
-            <tr><td>5</td><td><strong>Streak Shield</strong></td><td>Gain 1 Freeze Token: protects your 2% Streak Buff once if you dip below 6 AP.</td></tr>
+            <tr><td>4</td><td><strong>Restaurant Scout</strong></td><td>Claim automatic restaurant/cuisine selection power for the next pooled reward redemption.</td></tr>
+            <tr><td>5</td><td><strong>Streak Shield</strong></td><td>Gain 1 Streak Shield token: protects your 2% Streak Buff once if you dip below 6 AP.</td></tr>
             <tr><td>6</td><td><strong>Macro Tax Refund</strong></td><td>Collect <code>+$150G</code> for every consecutive day you met your Calorie Target this week.</td></tr>
           </tbody>
         </table>
@@ -501,5 +518,12 @@
   </main>
 
   <script src="app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && window.isSecureContext) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>

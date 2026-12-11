@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="ppBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f766e" />
+      <stop offset="100%" stop-color="#115e59" />
+    </linearGradient>
+    <linearGradient id="ppGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7" />
+      <stop offset="100%" stop-color="#fde68a" />
+    </linearGradient>
+    <linearGradient id="peakSnow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#ccfbf1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded App Icon Background -->
+  <rect width="512" height="512" rx="112" fill="url(#ppBgGrad)" />
+
+  <!-- Outer Expedition Compass Frame -->
+  <rect x="64" y="64" width="384" height="384" rx="36" fill="none" stroke="#ccfbf1" stroke-width="14" opacity="0.35" />
+
+  <!-- Top-Right Corner Badge: Base Camp / GO Tile -->
+  <rect x="304" y="64" width="144" height="144" rx="28" fill="url(#ppGoldGrad)" />
+  <text x="376" y="122" font-family="system-ui, -apple-system, sans-serif" font-size="25" font-weight="900" fill="#92400e" text-anchor="middle">BASE CAMP</text>
+  <text x="376" y="156" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="800" fill="#b45309" text-anchor="middle">+$400G</text>
+  <text x="376" y="184" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#92400e" text-anchor="middle">2x High AP</text>
+
+  <!-- Alpine Summit Range -->
+  <!-- Back Left Peak -->
+  <polygon points="88,376 196,204 304,376" fill="#0d9488" />
+  <polygon points="196,204 162,258 184,250 196,266 212,248 230,258" fill="#ccfbf1" />
+
+  <!-- Main Center-Right Summit -->
+  <polygon points="158,392 288,168 418,392" fill="#042f2e" />
+  <polygon points="288,168 235,260 262,248 288,272 314,246 341,260" fill="url(#peakSnow)" />
+
+  <!-- Summit Flag -->
+  <line x1="288" y1="168" x2="288" y2="118" stroke="#fef3c7" stroke-width="7" stroke-linecap="round" />
+  <polygon points="288,118 336,132 288,146" fill="#f59e0b" />
+
+  <!-- Winding Trail Line -->
+  <path d="M 190 388 Q 250 356 232 326 T 274 274" fill="none" stroke="#fde68a" stroke-width="7" stroke-linecap="round" stroke-dasharray="10 10" />
+
+  <!-- Bottom-Left Dice / AP Badge -->
+  <g transform="translate(88, 304) rotate(-8)">
+    <rect x="0" y="0" width="112" height="112" rx="22" fill="#ffffff" stroke="#0f766e" stroke-width="6" />
+    <circle cx="32" cy="32" r="10" fill="#0f766e" />
+    <circle cx="80" cy="32" r="10" fill="#0f766e" />
+    <circle cx="56" cy="56" r="10" fill="#0f766e" />
+    <circle cx="32" cy="80" r="10" fill="#0f766e" />
+    <circle cx="80" cy="80" r="10" fill="#0f766e" />
+  </g>
+</svg>

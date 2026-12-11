@@ -14,19 +14,33 @@
   --blue: #38bdf8;        /* Hydration and secondary action accent */
   --warn: #f59e0b;        /* Warning banner and over-target indicator */
   --danger: #ef4444;      /* Delete / stop camera destructive action color */
-}
-
-/* Global box-sizing and system font stack */
-* {
-  box-sizing: border-box;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --page-bg: var(--bg);
+  --page-color: var(--text);
+  --card-bg: var(--card);
+  --card-border: var(--border);
+  --card-radius: 14px;
+  --card-padding: 16px;
+  --card-margin-bottom: 14px;
+  --btn-bg: var(--accent);
+  --btn-color: #06281e;
+  --btn-padding: 10px 14px;
+  --btn-radius: 10px;
+  --btn-font-size: 0.92rem;
+  --btn-font-weight: 700;
+  --btn-sm-padding: 6px 10px;
+  --btn-sm-font-size: 0.8rem;
+  --btn-outline-bg: transparent;
+  --btn-outline-color: var(--text);
+  --field-bg: var(--bg);
+  --field-border: var(--border);
+  --field-color: var(--text);
+  --field-padding: 10px;
+  --field-radius: 10px;
+  --field-font-size: 16px;
 }
 
 /* Body spacing leaves room at the bottom for the fixed navigation bar */
 body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
   padding-bottom: 84px;
 }
 
@@ -63,15 +77,6 @@ input[type="date"] {
   padding: 14px;
   max-width: 600px;
   margin: 0 auto;
-}
-
-/* Card surface used across all tabs */
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 16px;
-  margin-bottom: 14px;
 }
 
 .card h2 {
@@ -192,18 +197,6 @@ input[type="date"] {
   background: var(--blue);
 }
 
-/* Button styles and color variants */
-.btn {
-  background: var(--accent);
-  color: #06281e;
-  border: none;
-  padding: 10px 14px;
-  border-radius: 10px;
-  font-weight: 700;
-  cursor: pointer;
-  font-size: 0.92rem;
-}
-
 .btn:active {
   opacity: 0.85;
 }
@@ -218,17 +211,7 @@ input[type="date"] {
   color: #1c1917;
 }
 
-.btn-outline {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--text);
-}
-
-.btn-sm {
-  padding: 6px 10px;
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
+.btn-sm { white-space: nowrap; }
 
 .btn-danger {
   background: var(--danger);
@@ -242,17 +225,10 @@ input[type="date"] {
   margin-bottom: 10px;
 }
 
-/* 16px font-size prevents automatic viewport zoom when focusing inputs in iOS Safari */
 input[type="text"],
 input[type="number"],
 select {
   width: 100%;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--text);
-  padding: 10px;
-  border-radius: 10px;
-  font-size: 16px;
 }
 
 .sub-box input[type="text"],
@@ -288,6 +264,13 @@ select {
 .item-meta {
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+.item-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
 }
 
 /* Status pills on the History tab */
@@ -337,9 +320,59 @@ select {
   color: var(--accent);
 }
 
-/* Utility class to toggle tab/element visibility */
-.hidden {
-  display: none !important;
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 50;
+}
+
+.modal-card {
+  width: min(100%, 420px);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+}
+
+.modal-title {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.modal-message {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.modal-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 /* HTML5 Canvas styling for Calorie History bar chart and Weight trend chart */
