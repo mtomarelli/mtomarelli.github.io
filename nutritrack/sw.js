@@ -2,7 +2,7 @@
 // NUTRITRACK LOCAL - SERVICE WORKER (sw.js)
 // Caches core app shell files so the PWA launches offline on Android & iOS
 // =========================================================================
-const CACHE_NAME = 'nutritrack-shell-v3';
+const CACHE_NAME = 'nutritrack-shell-v4';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',

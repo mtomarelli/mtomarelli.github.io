@@ -10,6 +10,7 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;   // 7 days in milliseconds for b
 const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks']; // Fixed daily meal categories
 const DEFAULT_STATE = {
   goals: { calories: 2000, water: 80 },
+  usdaApiKey: '',
   logs: {},
   customFoods: [],
   weights: [],
@@ -30,6 +31,7 @@ function mergeStateDefaults(incoming) {
       ...DEFAULT_STATE.goals,
       ...(incoming && incoming.goals && typeof incoming.goals === 'object' ? incoming.goals : {})
     },
+    usdaApiKey: typeof incoming?.usdaApiKey === 'string' ? incoming.usdaApiKey : '',
     logs: incoming && incoming.logs && typeof incoming.logs === 'object' ? incoming.logs : {},
     customFoods: Array.isArray(incoming?.customFoods) ? incoming.customFoods : [],
     weights: Array.isArray(incoming?.weights) ? incoming.weights : []
@@ -212,6 +214,7 @@ function bindStaticEvents() {
   document.getElementById('logWeightBtn').addEventListener('click', logWeight);
   document.getElementById('goalCal').addEventListener('change', saveGoals);
   document.getElementById('goalWater').addEventListener('change', saveGoals);
+  document.getElementById('usdaApiKey').addEventListener('change', saveGoals);
   document.getElementById('exportBackupBtn').addEventListener('click', exportBackup);
   document.getElementById('importBackupBtn').addEventListener('click', triggerImport);
   document.getElementById('importFileInput').addEventListener('change', (event) => { void importBackup(event); });
@@ -318,7 +321,7 @@ function snoozeBackupBanner() {
   saveState();
 }
 
-// Download full app state (logs, recipes, weights, goals) as a JSON file
+// Download full app state (logs, recipes, weights, goals, settings) as a JSON file
 function exportBackup() {
   state.lastBackup = Date.now();
   state.bannerSnoozedUntil = 0;
@@ -478,74 +481,144 @@ async function copyYesterdayMeal(mealName) {
 }
 
 // =========================================================================
-// 5. ONLINE FOOD DATABASE SEARCH (OPEN FOOD FACTS & USDA FOODDATA CENTRAL)
+// 5. UNIFIED MULTI-DATABASE FOOD SEARCH (CUSTOM + USDA + OPEN FOOD FACTS)
 // =========================================================================
-async function queryFoodDatabases(query, source) {
-  if (source === 'off') {
-    // Open Food Facts public search endpoint (no API key required)
-    const res = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=10`);
-    const data = await res.json();
-    return (data.products || []).filter(p => p.product_name && p.nutriments).map(p => ({
-      name: `${p.product_name}${p.brands ? ' (' + p.brands + ')' : ''}`,
-      serving: p.serving_size || '100g',
-      calories: Math.round(p.nutriments['energy-kcal_serving'] || p.nutriments['energy-kcal_100g'] || 0),
-      p: Math.round(p.nutriments.proteins_serving || p.nutriments.proteins_100g || 0),
-      c: Math.round(p.nutriments.carbohydrates_serving || p.nutriments.carbohydrates_100g || 0),
-      f: Math.round(p.nutriments.fat_serving || p.nutriments.fat_100g || 0)
+function searchLocalCustomFoods(query) {
+  const q = query.toLowerCase();
+  return state.customFoods
+    .filter(cf => cf.name.toLowerCase().includes(q) || (cf.ingredients && cf.ingredients.toLowerCase().includes(q)))
+    .map(cf => ({
+      ...cf,
+      source: 'Custom'
     }));
-  } else {
-    // USDA FoodData Central search endpoint (nutrient IDs: 208=kcal, 203=Protein, 205=Carbs, 204=Fat)
-    const res = await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(query)}&pageSize=10&api_key=DEMO_KEY`);
-    const data = await res.json();
-    return (data.foods || []).map(f => {
-      const getN = (num) => Math.round((f.foodNutrients.find(n => n.nutrientNumber === num) || {}).value || 0);
-      return {
-        name: f.description,
-        serving: '100g',
-        calories: getN('208'),
-        p: getN('203'),
-        c: getN('205'),
-        f: getN('204')
-      };
-    });
-  }
 }
 
-// Search online databases and render results for direct daily logging
+async function fetchOpenFoodFacts(query) {
+  const headers = { 'User-Agent': 'NutriTrackLocal/1.0 (Personal Web App)' };
+  const endpoints = [
+    `https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&page_size=8&fields=product_name,brands,serving_size,nutriments`,
+    `https://world.openfoodfacts.org/api/v2/search?search_terms=${encodeURIComponent(query)}&page_size=8&fields=product_name,brands,serving_size,nutriments`
+  ];
+
+  let data = null;
+  let lastErr = '';
+
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, { headers });
+      if (!res.ok) {
+        lastErr = `HTTP ${res.status}`;
+        continue;
+      }
+      data = await res.json();
+      break;
+    } catch (err) {
+      lastErr = err.message || 'Network failure';
+    }
+  }
+
+  if (!data) throw new Error(`OFF (${lastErr})`);
+
+  const rawList = data.hits || data.products || [];
+  return rawList.filter(p => p.product_name && p.nutriments).map(p => ({
+    name: `${p.product_name}${p.brands ? ' (' + p.brands + ')' : ''}`,
+    serving: p.serving_size || '100g',
+    calories: Math.round(p.nutriments['energy-kcal_serving'] || p.nutriments['energy-kcal_100g'] || 0),
+    p: Math.round(p.nutriments.proteins_serving || p.nutriments.proteins_100g || 0),
+    c: Math.round(p.nutriments.carbohydrates_serving || p.nutriments.carbohydrates_100g || 0),
+    f: Math.round(p.nutriments.fat_serving || p.nutriments.fat_100g || 0),
+    source: 'OFF'
+  }));
+}
+
+async function fetchUSDAFoods(query) {
+  const apiKey = (state.usdaApiKey || '').trim() || 'DEMO_KEY';
+  const res = await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(query)}&pageSize=8&api_key=${encodeURIComponent(apiKey)}`);
+  if (!res.ok) throw new Error(`USDA (HTTP ${res.status})`);
+  const data = await res.json();
+
+  return (data.foods || []).map(f => {
+    const getN = (num) => Math.round((f.foodNutrients.find(n => n.nutrientNumber === num) || {}).value || 0);
+    return {
+      name: f.description,
+      serving: '100g',
+      calories: getN('208'),
+      p: getN('203'),
+      c: getN('205'),
+      f: getN('204'),
+      source: 'USDA'
+    };
+  });
+}
+
+// Queries Local Custom Recipes, USDA, and Open Food Facts simultaneously
+async function queryAllFoodDatabases(query) {
+  const localMatches = searchLocalCustomFoods(query);
+
+  const [usdaResult, offResult] = await Promise.allSettled([
+    fetchUSDAFoods(query),
+    fetchOpenFoodFacts(query)
+  ]);
+
+  const combined = [...localMatches];
+  const warnings = [];
+
+  if (usdaResult.status === 'fulfilled') {
+    combined.push(...usdaResult.value);
+  } else {
+    warnings.push('USDA unavailable');
+  }
+
+  if (offResult.status === 'fulfilled') {
+    combined.push(...offResult.value);
+  } else {
+    warnings.push('Open Food Facts unavailable');
+  }
+
+  return { items: combined, warnings };
+}
+
+// Search all databases and render results for direct daily logging
 async function searchOnlineFood() {
   const query = document.getElementById('searchInput').value.trim();
-  const source = document.getElementById('dbSource').value;
   const status = document.getElementById('searchStatus');
   const resultsDiv = document.getElementById('searchResults');
   if (!query) return;
 
-  status.textContent = 'Searching online database...';
+  status.textContent = 'Searching all databases...';
   clearElement(resultsDiv);
 
-  try {
-    const items = await queryFoodDatabases(query, source);
-    status.textContent = items.length ? `Found ${items.length} results:` : 'No matching items found.';
-    items.forEach(item => {
-      const row = document.createElement('div');
-      row.className = 'list-item';
+  const { items, warnings } = await queryAllFoodDatabases(query);
 
-      const info = document.createElement('div');
-      const title = document.createElement('div');
-      const strong = document.createElement('strong');
-      strong.textContent = item.name;
-      title.appendChild(strong);
-      const meta = document.createElement('div');
-      meta.className = 'item-meta';
-      meta.textContent = `${item.serving} • ${buildMacroText(item)}`;
-      info.append(title, meta);
-
-      row.appendChild(info);
-      row.appendChild(createButton('Log', 'btn btn-sm', () => { void logFoodItem(item); }));
-      resultsDiv.appendChild(row);
-    });
-  } catch (err) {
-    status.textContent = 'Network error or rate limit reached. Try again shortly.';
+  if (!items.length) {
+    status.textContent = warnings.length
+      ? `No results found (${warnings.join(', ')}).`
+      : 'No matching items found across any database.';
+    return;
   }
+
+  const warnNote = warnings.length ? ` • Note: ${warnings.join(', ')}` : '';
+  status.textContent = `Found ${items.length} results across databases${warnNote}:`;
+
+  items.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'list-item';
+
+    const info = document.createElement('div');
+    const title = document.createElement('div');
+    const strong = document.createElement('strong');
+    strong.textContent = item.name;
+    title.appendChild(strong);
+
+    const meta = document.createElement('div');
+    meta.className = 'item-meta';
+    meta.textContent = `[${item.source}] ${item.serving} • ${buildMacroText(item)}`;
+    info.append(title, meta);
+
+    row.appendChild(info);
+    row.appendChild(createButton('Log', 'btn btn-sm', () => { void logFoodItem(item); }));
+    resultsDiv.appendChild(row);
+  });
 }
 
 // Prompt for serving multiplier and append a food item to the active date & meal slot
@@ -815,39 +888,43 @@ async function addScannedToRecipe(item) {
 // =========================================================================
 async function searchRecipeIngredient() {
   const query = document.getElementById('ingSearchInput').value.trim();
-  const source = document.getElementById('ingDbSource').value;
   const status = document.getElementById('ingSearchStatus');
   const resultsDiv = document.getElementById('ingSearchResults');
   if (!query) return;
 
-  status.textContent = 'Searching ingredients...';
+  status.textContent = 'Searching all databases for ingredients...';
   clearElement(resultsDiv);
 
-  try {
-    const items = await queryFoodDatabases(query, source);
-    status.textContent = items.length ? 'Tap + Add to scale and include in recipe:' : 'No matching ingredients found.';
-    items.slice(0, 6).forEach(item => {
-      const row = document.createElement('div');
-      row.className = 'list-item';
+  const { items, warnings } = await queryAllFoodDatabases(query);
 
-      const info = document.createElement('div');
-      const title = document.createElement('div');
-      title.style.fontSize = '0.88rem';
-      const strong = document.createElement('strong');
-      strong.textContent = item.name;
-      title.appendChild(strong);
-      const meta = document.createElement('div');
-      meta.className = 'item-meta';
-      meta.textContent = `${item.serving} • ${item.calories} kcal | P:${item.p}g C:${item.c}g F:${item.f}g`;
-      info.append(title, meta);
-
-      row.appendChild(info);
-      row.appendChild(createButton('+ Add', 'btn btn-sm btn-blue', () => { void addOnlineFoodAsIngredient(item); }));
-      resultsDiv.appendChild(row);
-    });
-  } catch (err) {
-    status.textContent = 'Network error or rate limit reached. Try again shortly.';
+  if (!items.length) {
+    status.textContent = warnings.length
+      ? `No ingredients found (${warnings.join(', ')}).`
+      : 'No matching ingredients found.';
+    return;
   }
+
+  status.textContent = 'Tap + Add to scale and include in recipe:';
+  items.slice(0, 10).forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'list-item';
+
+    const info = document.createElement('div');
+    const title = document.createElement('div');
+    title.style.fontSize = '0.88rem';
+    const strong = document.createElement('strong');
+    strong.textContent = item.name;
+    title.appendChild(strong);
+
+    const meta = document.createElement('div');
+    meta.className = 'item-meta';
+    meta.textContent = `[${item.source}] ${item.serving} • ${item.calories} kcal | P:${item.p}g C:${item.c}g F:${item.f}g`;
+    info.append(title, meta);
+
+    row.appendChild(info);
+    row.appendChild(createButton('+ Add', 'btn btn-sm btn-blue', () => { void addOnlineFoodAsIngredient(item); }));
+    resultsDiv.appendChild(row);
+  });
 }
 
 // Scale an online food result by servings and append it to the draft recipe
@@ -1175,10 +1252,11 @@ function drawWeightChart() {
   ctx.stroke();
 }
 
-// Save updated daily calorie and water targets
+// Save updated daily calorie target, water target, and optional USDA API key
 function saveGoals() {
   state.goals.calories = parseInt(document.getElementById('goalCal').value) || 2000;
   state.goals.water = parseInt(document.getElementById('goalWater').value) || 80;
+  state.usdaApiKey = document.getElementById('usdaApiKey').value.trim();
   saveState();
 }
 
@@ -1200,9 +1278,10 @@ function renderAll() {
   document.getElementById('macroC').textContent = `${totals.c}g`;
   document.getElementById('macroF').textContent = `${totals.f}g`;
 
-  // Sync goal inputs and last backup timestamp display
+  // Sync goal inputs, USDA API key input, and last backup timestamp display
   document.getElementById('goalCal').value = state.goals.calories;
   document.getElementById('goalWater').value = state.goals.water;
+  document.getElementById('usdaApiKey').value = state.usdaApiKey || '';
 
   const backupMeta = document.getElementById('backupStatusMeta');
   backupMeta.textContent = state.lastBackup
@@ -1337,6 +1416,7 @@ function renderAll() {
 // Initial render on app startup
 bindStaticEvents();
 renderAll();
+
 // =========================================================================
 // 11. SERVICE WORKER REGISTRATION (Offline PWA App Shell Support)
 // =========================================================================
