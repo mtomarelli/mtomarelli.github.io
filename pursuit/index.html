@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- PWA metadata, app icon/manifest, and shared + app-specific stylesheets -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f766e" />
@@ -24,6 +25,7 @@
         <p class="subtitle">Shared wellness board, daily tracker, and field guide</p>
         </div>
       </div>
+      <!-- Global data controls: export, import, and reset -->
       <div class="header-actions">
         <button id="btn-export" class="btn btn-outline" title="Download JSON Backup">Export Backup</button>
         <label class="btn btn-outline file-label" title="Restore JSON Backup">
@@ -33,6 +35,7 @@
         <button id="btn-reset" class="btn btn-danger-outline" title="Reset All Data">Reset Game</button>
       </div>
     </div>
+    <!-- Tab switcher for the three main views -->
     <nav class="tab-bar" role="tablist">
       <button class="tab-btn active" data-tab="tracker" role="tab">Board &amp; Daily Run</button>
       <button class="tab-btn" data-tab="ledger" role="tab">Rewards &amp; Ledger</button>
@@ -43,7 +46,7 @@
   <main class="container">
     <!-- ==================== TAB 1: BOARD & TRACKER ==================== -->
     <section id="tab-tracker" class="tab-panel active">
-      <!-- Player Summary Cards -->
+      <!-- Player summary: editable names, space badges, bank/rate/unlocked-value stats, and status flags -->
       <div class="player-cards">
         <div class="card player-card" id="p1-card">
           <div class="player-card-header">
@@ -90,12 +93,13 @@
         </div>
       </div>
 
-      <!-- Visual 28-Space Game Board + Center Hub -->
+      <!-- 28-space perimeter board (tiles injected by app.js) wrapping a 6x6 center hub -->
       <div class="card board-wrapper">
         <div class="board-grid" id="board-grid">
           <!-- Perimeter tiles injected by app.js -->
           <div class="board-hub">
             <h3>Active Buffs &amp; Streaks</h3>
+            <!-- Per-player buff checkboxes and streak counters that drive rule effects -->
             <table class="hub-table">
               <thead>
                 <tr>
@@ -157,7 +161,7 @@
               </tbody>
             </table>
 
-            <!-- Active Rendezvous Challenge Box -->
+            <!-- Active 7-day rendezvous challenge: roll, pick mission, set deadline, resolve win/fail -->
             <div class="challenge-box">
               <div class="challenge-header">
                 <strong>7-Day Rendezvous Challenge</strong>
@@ -182,10 +186,11 @@
         </div>
       </div>
 
-      <!-- Daily Achievement Logger & Dice Roller -->
+      <!-- Action area: daily AP logger/dice roller beside trail-card and manual bank tools -->
       <div class="two-col">
         <div class="card">
           <h3>Log Daily Progress (AP)</h3>
+          <!-- Habit checkboxes, AP tally, dice roll, and turn submission -->
           <form id="turn-form">
             <div class="form-row">
               <label>
@@ -268,7 +273,7 @@
           </form>
         </div>
 
-        <!-- Quick Adjustments & Trail Card Roller -->
+        <!-- Trail-card draws and manual $G adjustments for off-board effects -->
         <div class="card">
           <h3>Trail Card Roller &amp; Manual Adjustments</h3>
           <div class="trail-card-box">
@@ -281,6 +286,7 @@
 
           <h4>Manual Bank Adjustment</h4>
           <p class="helper-text">Use for trail-card payouts, NSV milestones (+$500G), Sunday anti-hoarding upkeep (-$100G), or holding upkeep (-$50G).</p>
+          <!-- Manual $G entry with a required reason, recorded in the ledger -->
           <form id="manual-form">
             <div class="form-row">
               <label>
@@ -309,12 +315,14 @@
 
     <!-- ==================== TAB 2: LEDGER & REDEMPTIONS ==================== -->
     <section id="tab-ledger" class="tab-panel">
+      <!-- Reward redemption form and history of completed redemptions -->
       <div class="card">
         <h3>Redeem Reward</h3>
         <p class="helper-text">
           Standard Rate: <strong>$100G = $1.00</strong> (1%) &nbsp;|&nbsp; With 3-Day 6+ AP Streak Buff: <strong>$100G = $2.00</strong> (2%).<br />
           Your unlocked real balance must cover the full reward cost, and any leftover remainder vanishes.
         </p>
+        <!-- Payer selection, $G amount, and reward description -->
         <form id="redemption-form" class="redemption-grid">
           <label>
             Player(s)
@@ -340,6 +348,7 @@
         </form>
         <p id="redemption-preview" class="helper-text"></p>
 
+        <!-- Past redemptions; rows injected by app.js -->
         <h4>Reward History</h4>
         <div class="table-responsive">
           <table class="data-table">
@@ -357,6 +366,7 @@
         </div>
       </div>
 
+      <!-- Turn log with an undo control for the most recent action -->
       <div class="card">
         <div class="card-header-flex">
           <h3>Daily Run Ledger</h3>
@@ -375,6 +385,7 @@
                 <th>Notes</th>
               </tr>
             </thead>
+            <!-- Ledger rows injected by app.js -->
             <tbody id="ledger-tbody"></tbody>
           </table>
         </div>
@@ -383,6 +394,7 @@
 
     <!-- ==================== TAB 3: FIELD GUIDE ==================== -->
     <section id="tab-rules" class="tab-panel">
+      <!-- Static rulebook: goals, AP/movement, route economy, buffs, challenges, and trail cards -->
       <div class="card rules-doc">
         <h2>1. Mission, Bank &amp; Reward Conversion</h2>
         <ul>
@@ -449,6 +461,7 @@
               <th>Field Guide Note</th>
             </tr>
           </thead>
+          <!-- Perimeter tile reference rows injected by app.js -->
           <tbody id="board-guide-tbody"></tbody>
         </table>
 
@@ -517,6 +530,7 @@
     </section>
   </main>
 
+  <!-- Game logic, then service-worker registration for offline use -->
   <script src="app.js"></script>
   <script>
     if ("serviceWorker" in navigator && window.isSecureContext) {

@@ -1,3 +1,4 @@
+/* Hub color palette; app sheets can reuse or override these tokens. */
 :root {
   --bg: #f1f5f9;
   --surface: #ffffff;
@@ -10,6 +11,7 @@
   --blue-light: #e0f2fe;
 }
 
+/* Full-height flex column centers the hub content in the viewport. */
 body {
   min-height: 100vh;
   display: flex;
@@ -19,6 +21,7 @@ body {
   padding: 1.5rem;
 }
 
+/* Cap the content width while allowing it to shrink on small screens. */
 .hub-container {
   max-width: 760px;
   width: 100%;
@@ -30,6 +33,7 @@ body {
   margin-bottom: 2.25rem;
 }
 
+/* Rounded, shadowed logo above the page title. */
 .hub-logo {
   width: 64px;
   height: 64px;
@@ -44,6 +48,7 @@ body {
   letter-spacing: -0.01em;
 }
 
+/* Muted subtitle with the main instruction for visitors. */
 .subtitle {
   margin: 0;
   color: var(--muted);
@@ -51,12 +56,14 @@ body {
 }
 
 /* App Card Grid */
+/* Auto-fitting columns place cards side by side or stack them as space allows. */
 .app-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 1.35rem;
 }
 
+/* Link wrapper: a column card whose action sits at the bottom. */
 .app-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -71,16 +78,19 @@ body {
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
+/* Hover feedback: slight lift, deeper shadow, emerald border. */
 .app-card:hover {
   transform: translateY(-3px);
   box-shadow: 0 10px 22px rgba(0, 0, 0, 0.09);
   border-color: var(--emerald);
 }
 
+/* Tracker gets its own blue border on hover. */
 .app-card.tracker-card:hover {
   border-color: var(--blue);
 }
 
+/* Horizontal row holding the app icon and its category tag. */
 .card-top {
   display: flex;
   align-items: center;
@@ -88,6 +98,7 @@ body {
   margin-bottom: 0.9rem;
 }
 
+/* Fixed-size app icon that never shrinks in the row. */
 .app-icon {
   width: 52px;
   height: 52px;
@@ -95,6 +106,7 @@ body {
   border-radius: 12px;
 }
 
+/* Pill-shaped badge for short category labels. */
 .tag {
   display: inline-block;
   font-size: 0.74rem;
@@ -105,6 +117,7 @@ body {
   border-radius: 999px;
 }
 
+/* Emerald badge for Pursuit, blue badge for NutriTrack. */
 .tag-pursuit {
   background: var(--emerald-light);
   color: var(--emerald);
@@ -115,6 +128,7 @@ body {
   color: var(--blue);
 }
 
+/* Card heading and supporting description. */
 .app-card h2 {
   margin: 0 0 0.45rem;
   font-size: 1.25rem;
@@ -127,6 +141,7 @@ body {
   line-height: 1.48;
 }
 
+/* Accented "open app" text acting as the card call to action. */
 .launch-btn {
   font-weight: 700;
   font-size: 0.92rem;
@@ -136,11 +151,13 @@ body {
   gap: 0.3rem;
 }
 
+/* Match the tracker call to action to its blue theme. */
 .app-card.tracker-card .launch-btn {
   color: var(--blue);
 }
 
 /* Footer */
+/* Quiet note below the grid about local data storage. */
 .hub-footer {
   margin-top: 2.25rem;
   text-align: center;

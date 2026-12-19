@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Pursuit icon: expedition theme with a base camp tile, summit, trail, and dice -->
   <defs>
+    <!-- Reusable gradients: teal backdrop, gold badge, and snowy peak -->
     <linearGradient id="ppBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#0f766e" />
       <stop offset="100%" stop-color="#115e59" />
@@ -45,6 +47,7 @@
   <!-- Bottom-Left Dice / AP Badge -->
   <g transform="translate(88, 304) rotate(-8)">
     <rect x="0" y="0" width="112" height="112" rx="22" fill="#ffffff" stroke="#0f766e" stroke-width="6" />
+    <!-- Five-pip die face representing earned dice / AP rolls -->
     <circle cx="32" cy="32" r="10" fill="#0f766e" />
     <circle cx="80" cy="32" r="10" fill="#0f766e" />
     <circle cx="56" cy="56" r="10" fill="#0f766e" />

@@ -1,3 +1,4 @@
+/* Design tokens: palette, per-player colors, and shared card defaults */
 :root {
   --bg: #f1f5f9;
   --surface: #ffffff;
@@ -22,16 +23,18 @@
   --field-color: var(--ink);
 }
 
+/* Base overrides layered on top of shared.css */
 body {
 }
 
+/* Button variables consumed by the shared button variants */
 .btn {
   --btn-bg: #ffffff;
   --btn-color: var(--ink);
   --btn-border-color: var(--border);
 }
 
-/* Header & Navigation */
+/* Header & Navigation: brand, backup/reset actions, and tab bar */
 .app-header {
   background: var(--emerald);
   color: #fff;
@@ -89,6 +92,7 @@ body {
   color: var(--ink);
 }
 
+/* Page layout container and tab visibility toggling */
 .container {
   max-width: 1120px;
   margin: 1.25rem auto 3rem;
@@ -103,6 +107,7 @@ body {
   display: block;
 }
 
+/* Player summary cards: names, badges, stat tiles, and status flags */
 .player-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -174,6 +179,7 @@ body {
 .highlight-green { color: var(--emerald); }
 .highlight-red { color: var(--crimson); }
 
+/* Status flag pills (danger variant for warnings) */
 .status-flags {
   margin-top: 0.6rem;
   display: flex;
@@ -221,6 +227,7 @@ body {
   position: relative;
 }
 
+/* Perimeter tile variants: positive, negative, corner, and safe rest */
 .tile.pos { background: var(--emerald-light); }
 .tile.neg { background: var(--crimson-light); }
 .tile.corner { background: var(--gold-light); }
@@ -246,6 +253,7 @@ body {
 .tile.neg .tile-val { color: var(--crimson); }
 .tile.corner .tile-val { color: var(--gold); }
 
+/* Player tokens shown on occupied tiles */
 .token-row {
   display: flex;
   justify-content: center;
@@ -312,6 +320,7 @@ body {
   font-size: 0.78rem;
 }
 
+/* Active rendezvous challenge panel inside the center hub */
 .challenge-box {
   background: #f8fafc;
   border: 1px solid var(--border);
@@ -392,6 +401,7 @@ body {
   border-color: #fcd34d;
 }
 
+/* AP total and earned-roll summary strip */
 .ap-summary-bar {
   display: flex;
   justify-content: space-between;
@@ -429,6 +439,7 @@ body {
   font-size: 0.83rem !important;
 }
 
+/* Button color variants and translucent header action buttons */
 .btn-primary { background: var(--emerald); color: #fff; }
 .btn-primary:hover { background: #0d5f59; }
 
@@ -450,6 +461,7 @@ body {
   border-color: rgba(255, 255, 255, 0.4);
 }
 
+/* Inline feedback callout (e.g., trail-card result) */
 .alert-box {
   margin-top: 0.65rem;
   padding: 0.65rem;
@@ -459,6 +471,7 @@ body {
   font-size: 0.88rem;
 }
 
+/* Small spacing and helper-text utilities */
 .divider { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
 .helper-text { font-size: 0.83rem; color: var(--muted); margin: 0.25rem 0 0.65rem; }
 .mt-1 { margin-top: 1rem; }
@@ -487,6 +500,7 @@ body {
   background: #f8fafc;
 }
 
+/* Redemption form grid and card header row with undo action */
 .redemption-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -512,6 +526,7 @@ body {
 
 .card-header-flex h3 { margin: 0; }
 
+/* Field-guide typography and inline code chips */
 .rules-doc h2 {
   font-size: 1.1rem;
   color: var(--emerald);

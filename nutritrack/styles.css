@@ -3,6 +3,7 @@
    ========================================================================= */
 
 /* Theme color variables for consistent dark-mode styling */
+/* These feed the shared.css fallbacks (--card-bg, --btn-bg, --field-bg, etc.) */
 :root {
   --bg: #0f172a;          /* Main page background */
   --card: #1e293b;        /* Card and header/footer surface background */
@@ -197,6 +198,7 @@ input[type="date"] {
   background: var(--blue);
 }
 
+/* Button state and color variants layered on the shared .btn base style */
 .btn:active {
   opacity: 0.85;
 }
@@ -225,6 +227,7 @@ input[type="date"] {
   margin-bottom: 10px;
 }
 
+/* Form controls default to full width; .row flexes them side by side */
 input[type="text"],
 input[type="number"],
 select {
@@ -251,6 +254,7 @@ select {
   border-bottom: none;
 }
 
+/* Tappable daily-log rows with press feedback */
 .history-row {
   cursor: pointer;
   padding: 10px 6px;

@@ -1,6 +1,8 @@
+// localStorage key holding the single persisted game-state blob.
 const STORAGE_KEY = "pursuit_v1";
 
 // 28-Space Board Definition (Grid coordinates r=1..8, c=1..8)
+// Fields: id = board index (0..27), val = $G payout (negative = loss), type = pos|neg|safe|corner.
 const BOARD_SPACES = [
   { id: 0,  name: "Launch (+$400G)", val: 400,  type: "corner", r: 8, c: 8 },
   { id: 1,  name: "Morning Walk",      val: 100,  type: "pos",    r: 8, c: 7 },
@@ -32,6 +34,7 @@ const BOARD_SPACES = [
   { id: 27, name: "Full Sweep",        val: 350,  type: "pos",    r: 7, c: 8 }
 ];
 
+// Trail Cards (Chance events); "Draw Trail Card" picks an index 0..5.
 const CHANCE_EVENTS = [
   "1 — Meal Prep Dividend: Collect +$200G immediately if tomorrow's dinner is already planned.",
   "2 — Tactical Draft: Jump forward to your partner's space (if behind) and collect that tile's effect.",
@@ -41,9 +44,11 @@ const CHANCE_EVENTS = [
   "6 — Macro Tax Refund: Collect +$150G for every consecutive day you met your Calorie Target this week."
 ];
 
+// Canonical state shape; missing fields are backfilled from this on load/import.
 const DEFAULT_STATE = {
   p1: { name: "Player 1", space: 0, bank: 0, inHolding: false },
   p2: { name: "Player 2", space: 0, bank: 0, inHolding: false },
+  // Per-player buff toggles (twoPercent, guiltFree, autoPilot, weekend, hydro, shield, doubleWorkout).
   buffs: {
     p1_twoPercent: false, p2_twoPercent: false,
     p1_guiltFree: false,  p2_guiltFree: false,
@@ -53,18 +58,22 @@ const DEFAULT_STATE = {
     p1_shield: false,     p2_shield: false,
     p1_doubleWorkout: false, p2_doubleWorkout: false
   },
+  // Per-player day counters entered in the UI (clean days /14, prep days /5).
   counters: {
     p1_cleanDays: 0, p2_cleanDays: 0,
     p1_prepDays: 0,  p2_prepDays: 0
   },
+  // Active shared 7-day rendezvous challenge; the three lists below are newest-first.
   challenge: { mission: "", deadline: "" },
   ledger: [],
   redemptions: [],
   history: []
 };
 
+// Load persisted state (or defaults) once at startup; mutated in place and re-saved on change.
 let state = loadState();
 
+// Recursively overlay saved values onto DEFAULT_STATE so older/partial saves stay valid.
 function mergeStateDefaults(defaults, incoming) {
   if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) {
     return structuredClone(defaults);
@@ -73,6 +82,7 @@ function mergeStateDefaults(defaults, incoming) {
   const merged = Array.isArray(defaults) ? [] : { ...defaults };
   Object.entries(incoming).forEach(([key, value]) => {
     const defaultValue = defaults[key];
+    // Lists (ledger/redemptions/history) are used as-is, not merged item by item.
     if (Array.isArray(defaultValue)) {
       merged[key] = Array.isArray(value) ? value : structuredClone(defaultValue);
     } else if (defaultValue && typeof defaultValue === "object") {
@@ -84,6 +94,8 @@ function mergeStateDefaults(defaults, incoming) {
   return merged;
 }
 
+// Rename legacy keys (inJail->inHolding, coop->challenge, cashouts->redemptions)
+// recursively across objects and arrays before merging with defaults.
 function migrateLegacyStateKeys(value) {
   if (!value || typeof value !== "object") {
     return value;
@@ -104,19 +116,23 @@ function migrateLegacyStateKeys(value) {
   return migrated;
 }
 
+// Format a Date as YYYY-MM-DD in local time (avoids ISO/UTC day-boundary drift).
 function getLocalDateString(date = new Date()) {
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
   return localDate.toISOString().split("T")[0];
 }
 
+// Snapshot of undo-able state; history is excluded to avoid nesting snapshots.
 function createUndoSnapshot() {
   return mergeStateDefaults(DEFAULT_STATE, { ...structuredClone(state), history: [] });
 }
 
+// Push the pre-action state onto the undo stack (newest first).
 function pushHistorySnapshot() {
   state.history.unshift(createUndoSnapshot());
 }
 
+// Read/parse localStorage, migrate legacy keys, backfill defaults; fall back on any error.
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -127,20 +143,24 @@ function loadState() {
   }
 }
 
+// Persist state to localStorage and re-render all UI sections from it.
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   renderAll();
 }
 
+// AP needed to leave Holding: 6 with Hydration Carryover buff, otherwise 8.
 function getHoldingEscapeAP(pk) {
   return state.buffs[`${pk}_hydro`] ? 6 : 8;
 }
 
+// Format $G amounts, including a minus sign for penalties.
 function formatG(val) {
   return val < 0 ? `-$${Math.abs(val)}G` : `$${val}G`;
 }
 
-// Initialize Board Tiles
+// Initialize Board Tiles: create one grid-positioned div per space with its
+// number/title/value and an empty token container that renderAll() fills later.
 function buildBoardDOM() {
   const grid = document.getElementById("board-grid");
   BOARD_SPACES.forEach((sp) => {
@@ -161,8 +181,10 @@ function buildBoardDOM() {
   });
 }
 
+// Full UI refresh from state: names, stats/flags, tokens, buffs/counters, challenge,
+// board guide, ledger/redemptions tables, then the redemption preview.
 function renderAll() {
-  // Names
+  // Names: keep inputs, hub headings, and every player <option> label in sync.
   document.getElementById("p1-name").value = state.p1.name;
   document.getElementById("p2-name").value = state.p2.name;
   document.getElementById("hub-p1-col").textContent = state.p1.name;
@@ -174,7 +196,7 @@ function renderAll() {
   document.querySelector('#redemption-player option[value="p1"]').textContent = `${state.p1.name} Only`;
   document.querySelector('#redemption-player option[value="p2"]').textContent = `${state.p2.name} Only`;
 
-  // Stats & Rates
+  // Stats & Rates: bank, reward rate (1% or 2% buff), real-dollar value, and space badge.
   ["p1", "p2"].forEach((pk) => {
     const p = state[pk];
     const hasTwoPct = state.buffs[`${pk}_twoPercent`];
@@ -189,7 +211,7 @@ function renderAll() {
     document.getElementById(`${pk}-real`).textContent = `$${realDollars}`;
     document.getElementById(`${pk}-space-badge`).textContent = `Space ${p.space} • ${BOARD_SPACES[p.space].name}`;
 
-    // Status flags
+    // Status flags: derived pills for underdog, overdraft, hoarding, and Holding.
     const flagsEl = document.getElementById(`${pk}-flags`);
     flagsEl.innerHTML = "";
     const otherKey = pk === "p1" ? "p2" : "p1";
@@ -210,7 +232,7 @@ function renderAll() {
   const selectedPlayerKey = document.getElementById('turn-player').value;
   document.getElementById('turn-holding-label').textContent = `Currently in Holding (${getHoldingEscapeAP(selectedPlayerKey)}+ AP escapes; forfeits movement)`;
 
-  // Tokens on board
+  // Tokens on board: clear all containers, then place each player's token on their space.
   BOARD_SPACES.forEach((sp) => {
     const container = document.getElementById(`tokens-${sp.id}`);
     if (container) container.innerHTML = "";
@@ -220,7 +242,7 @@ function renderAll() {
   const t2 = document.getElementById(`tokens-${state.p2.space}`);
   if (t2) t2.innerHTML += `<span class="token p2">${state.p2.name.slice(0, 6)}</span>`;
 
-  // Buff checkboxes & counters
+  // Buff checkboxes & counters: mirror stored toggles and values back into the form.
   document.querySelectorAll("[data-buff]").forEach((cb) => {
     cb.checked = !!state.buffs[cb.dataset.buff];
   });
@@ -228,10 +250,11 @@ function renderAll() {
     inp.value = state.counters[inp.dataset.counter] || 0;
   });
 
-  // Active rendezvous challenge
+  // Active rendezvous challenge: populate the mission/deadline fields for editing.
   document.getElementById("challenge-mission-select").value = state.challenge.mission || "";
   document.getElementById("challenge-deadline").value = state.challenge.deadline || "";
 
+  // Board guide: rebuild explanatory rows from BOARD_SPACES via getBoardGuideText().
   const boardGuideBody = document.getElementById("board-guide-tbody");
   if (boardGuideBody) {
     boardGuideBody.innerHTML = BOARD_SPACES.map((space) => `
@@ -243,7 +266,7 @@ function renderAll() {
     `).join("");
   }
 
-  // Ledger table
+  // Ledger table: newest-first turn log, with a placeholder row when empty.
   const ledgerBody = document.getElementById("ledger-tbody");
   ledgerBody.innerHTML = state.ledger.length
     ? state.ledger.map((row) => `
@@ -259,7 +282,7 @@ function renderAll() {
     `).join("")
     : `<tr><td colspan="7" style="text-align:center;color:#64748b;">No turns logged yet.</td></tr>`;
 
-  // Redemption table
+  // Redemption table: newest-first reward redemptions; refresh the preview afterwards.
   const redemptionBody = document.getElementById("redemption-tbody");
   redemptionBody.innerHTML = state.redemptions.length
     ? state.redemptions.map((c) => `
@@ -276,7 +299,7 @@ function renderAll() {
   updateRedemptionPreview();
 }
 
-// Calculate AP in real time
+// Calculate AP in real time: sum checked habit points (+2 for double workout), capped at 10.
 function getSelectedAP() {
   let total = 0;
   document.querySelectorAll(".ap-check:checked").forEach((cb) => {
@@ -288,6 +311,7 @@ function getSelectedAP() {
   return Math.min(10, total);
 }
 
+// Translate AP into dice text (0 -> Holding, 1-3 stay, 4-7 1d6, 8-10 2d6; 10 adds 2x pay).
 function updateAPSummary() {
   const ap = getSelectedAP();
   document.getElementById("calc-ap").textContent = ap;
@@ -299,6 +323,7 @@ function updateAPSummary() {
   document.getElementById("calc-dice").textContent = rollText;
 }
 
+// Human-readable rule summary shown for a space in the board guide table.
 function getBoardGuideText(space) {
   if (space.id === 0) {
     return "Land on or pass Launch for +$400G, or +$200G while overdrafted. Add +$200G for the stronger AP day, and +$100G with Hydration Carryover.";
@@ -323,6 +348,7 @@ function getBoardGuideText(space) {
   return `Lose -$${Math.abs(space.val)}G when you land here.`;
 }
 
+// Show the real-dollar value of the entered $G amounts at the active reward rates.
 function updateRedemptionPreview() {
   const { g1, g2 } = getRedemptionAmounts();
   const r1 = state.buffs.p1_twoPercent ? 0.02 : 0.01;
@@ -331,6 +357,7 @@ function updateRedemptionPreview() {
   document.getElementById("redemption-preview").textContent = `Preview Real Dollar Value: $${totalReal} (Full amount is spent; no remainder carries over)`;
 }
 
+// Mode selector: enable only the chosen player's $G input, zero the other, then refresh preview.
 function updateRedemptionInputs() {
   const mode = document.getElementById("redemption-player").value;
   const p1Input = document.getElementById("redemption-p1-g");
@@ -345,6 +372,7 @@ function updateRedemptionInputs() {
   updateRedemptionPreview();
 }
 
+// Read $G inputs, forcing the non-selected player's amount to 0 based on mode.
 function getRedemptionAmounts() {
   const mode = document.getElementById("redemption-player").value;
   let g1 = Number(document.getElementById("redemption-p1-g").value) || 0;
@@ -357,13 +385,15 @@ function getRedemptionAmounts() {
 }
 
 // Event Listeners
+// Wire all controls once the DOM is ready, then perform an initial render.
 document.addEventListener("DOMContentLoaded", () => {
   buildBoardDOM();
 
+  // Default the turn date to today in local time.
   const today = getLocalDateString();
   document.getElementById("turn-date").value = today;
 
-  // Tabs
+  // Tabs: toggle the active button/panel so only one section is visible.
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -373,7 +403,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // Name inputs
+  // Name inputs: persist trimmed names on change, falling back to defaults when blank.
   document.getElementById("p1-name").addEventListener("change", (e) => {
     state.p1.name = e.target.value.trim() || "Player 1";
     saveState();
@@ -383,7 +413,7 @@ document.addEventListener("DOMContentLoaded", () => {
     saveState();
   });
 
-  // Buff checkboxes & counters
+  // Buff checkboxes & counters: persist toggles and numeric values as they change.
   document.querySelectorAll("[data-buff]").forEach((cb) => {
     cb.addEventListener("change", () => {
       state.buffs[cb.dataset.buff] = cb.checked;
@@ -397,18 +427,18 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // AP checkboxes
+  // AP checkboxes: recalculate the AP/dice summary whenever a habit input changes.
   document.querySelectorAll(".ap-check, #hab-double-wkout").forEach((el) => {
     el.addEventListener("change", updateAPSummary);
   });
 
-  // Sync holding checkbox when switching player
+  // Sync holding checkbox when switching player: reflect that player's Holding status and escape threshold.
   document.getElementById("turn-player").addEventListener("change", (e) => {
     document.getElementById("turn-in-holding").checked = state[e.target.value].inHolding;
     document.getElementById('turn-holding-label').textContent = `Currently in Holding (${getHoldingEscapeAP(e.target.value)}+ AP escapes; forfeits movement)`;
   });
 
-  // Dice Roller Button
+  // Dice Roller Button: convert selected AP into 0/1/2 dice and prefill move-spaces.
   document.getElementById("btn-roll-dice").addEventListener("click", () => {
     const ap = getSelectedAP();
     const out = document.getElementById("dice-output");
@@ -429,7 +459,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Submit Turn
+  // Submit Turn: snapshot for undo, resolve Holding/movement/payouts, log the ledger, reset the form.
   document.getElementById("turn-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const pk = document.getElementById("turn-player").value;
@@ -448,7 +478,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     pushHistorySnapshot();
 
-    // 1. Handle holding logic
+    // 1. Holding logic: escape with enough AP (movement forfeited) or pay $50 upkeep;
+    // 0 AP sends a player who was not in Holding to space 7.
     if (wasInHolding) {
       if (ap >= holdingEscapeAP) {
         player.inHolding = false;
@@ -462,7 +493,7 @@ document.addEventListener("DOMContentLoaded", () => {
       newSpace = 7;
       notes.push("0 AP -> Sent to Holding (Space 7)");
     } else if (spacesMoved > 0) {
-      // 2. Normal Movement
+      // 2. Normal movement: wrap past space 27 and apply Launch payout modifiers on pass.
       const rawNext = player.space + spacesMoved;
       const passedGo = rawNext >= 28;
       newSpace = rawNext % 28;
@@ -476,7 +507,7 @@ document.addEventListener("DOMContentLoaded", () => {
         notes.push(`Passed Launch (+$${goPay}G)`);
       }
 
-      // 3. Landed Space Effect
+      // 3. Landed-space effect: tile payout with underdog/10-AP boosts, plus trail-card and rendezvous flags.
       const landed = BOARD_SPACES[newSpace];
       let tilePay = landed.val;
       if (tilePay > 0) {
@@ -520,7 +551,7 @@ document.addEventListener("DOMContentLoaded", () => {
       note: notes.join(" • ")
     });
 
-    // Reset form checkboxes
+    // Reset form: clear AP/high-AP checkboxes, move count, and dice output after a successful turn.
     document.querySelectorAll(".ap-check, #hab-double-wkout, #turn-high-ap").forEach((c) => (c.checked = false));
     document.getElementById("move-spaces").value = 0;
     document.getElementById("dice-output").textContent = "";
@@ -528,7 +559,7 @@ document.addEventListener("DOMContentLoaded", () => {
     saveState();
   });
 
-  // Trail card roller
+  // Trail card roller: pick one of six CHANCE_EVENTS and reveal the result box.
   document.getElementById("btn-draw-trail-card").addEventListener("click", () => {
     const roll = Math.floor(Math.random() * 6);
     const box = document.getElementById("trail-card-result");
@@ -536,7 +567,7 @@ document.addEventListener("DOMContentLoaded", () => {
     box.classList.remove("hidden");
   });
 
-  // Manual Adjustment
+  // Manual Adjustment: add an arbitrary $G delta to a player and log it (undoable).
   document.getElementById("manual-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const pk = document.getElementById("man-player").value;
@@ -557,7 +588,8 @@ document.addEventListener("DOMContentLoaded", () => {
     saveState();
   });
 
-  // Rendezvous challenge controls
+  // Rendezvous challenge controls: roll a 1-6 mission with a 7-day deadline (or edit it);
+  // win/fail pays or penalizes both players and clears the challenge.
   document.getElementById("btn-roll-challenge").addEventListener("click", () => {
     const roll = String(Math.floor(Math.random() * 6) + 1);
     const deadlineDate = new Date();
@@ -578,6 +610,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("btn-challenge-win").addEventListener("click", () => {
+    // $G payout by mission number; #5's reward is the shield granted below instead.
     const rewards = { "1": 350, "2": 250, "3": 300, "4": 350, "5": 0, "6": 500 };
     const m = state.challenge.mission;
     if (!m) return alert("Select or roll an active rendezvous challenge first.");
@@ -619,7 +652,7 @@ document.addEventListener("DOMContentLoaded", () => {
     saveState();
   });
 
-  // Reward redemption form
+  // Reward redemption form: validate balances, spend $G at each player's reward rate, and log real dollars.
   ["redemption-p1-g", "redemption-p2-g", "redemption-player"].forEach((id) => {
     const eventName = id === "redemption-player" ? "change" : "input";
     document.getElementById(id).addEventListener(eventName, id === "redemption-player" ? updateRedemptionInputs : updateRedemptionPreview);
@@ -663,7 +696,7 @@ document.addEventListener("DOMContentLoaded", () => {
     saveState();
   });
 
-  // Undo Last Ledger Entry
+  // Undo Last Ledger Entry: restore the newest pre-action snapshot and keep the remaining stack.
   document.getElementById("btn-undo-last").addEventListener("click", () => {
     if (!state.history.length) return;
     const previous = state.history.shift();
@@ -671,7 +704,7 @@ document.addEventListener("DOMContentLoaded", () => {
     saveState();
   });
 
-  // Export / Import / Reset
+  // Export / Import / Reset: back up to JSON, restore (with legacy migration), or wipe all progress.
   document.getElementById("btn-export").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -706,6 +739,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  // Initial UI state: sync redemption inputs, AP summary, and the fully rendered view.
   updateRedemptionInputs();
   updateAPSummary();
   renderAll();

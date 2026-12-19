@@ -1,25 +1,31 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- Page metadata: encoding, mobile viewport, title, and favicon. -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Health &amp; Fitness Hub</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <!-- shared.css supplies base styles; style.css adds hub-specific layout. -->
   <link rel="stylesheet" href="./shared.css" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
+  <!-- Width-limited wrapper that keeps the centered hub content together. -->
   <div class="hub-container">
+    <!-- Branding block: logo, site title, and a short instruction. -->
     <header class="hub-header">
       <img src="./icon.svg" alt="Health & Fitness Hub" class="hub-logo" />
       <h1>Health &amp; Fitness Hub</h1>
       <p class="subtitle">Select an app to launch</p>
     </header>
 
+    <!-- Responsive grid of links that launch the individual apps. -->
     <main class="app-grid">
       <!-- App 1: Pursuit -->
       <a href="./pursuit/index.html" class="app-card pursuit-card">
         <div>
+          <!-- Icon and category tag sit side by side at the top of the card. -->
           <div class="card-top">
             <img src="./pursuit/icon.svg" alt="Pursuit" class="app-icon" />
             <span class="tag tag-pursuit">Board Game &amp; Rewards</span>
@@ -27,12 +33,14 @@
           <h2>Pursuit</h2>
           <p>Shared wellness board game with a 28-space route, daily AP scoring, trail cards, streak buffs, and reward redemptions.</p>
         </div>
+        <!-- Call to action pinned to the bottom of the card. -->
         <span class="launch-btn">Open Pursuit &rarr;</span>
       </a>
 
       <!-- App 2: NutriTrack -->
       <a href="./nutritrack/index.html" class="app-card tracker-card">
         <div>
+          <!-- Icon and category tag sit side by side at the top of the card. -->
           <div class="card-top">
             <img src="./nutritrack/icon.svg" alt="NutriTrack" class="app-icon" />
             <span class="tag tag-tracker">Daily Log &amp; Macros</span>
@@ -40,10 +48,12 @@
           <h2>NutriTrack</h2>
           <p>Log daily calories, macros, hydration, custom recipes, barcode scans, and weight history.</p>
         </div>
+        <!-- Call to action pinned to the bottom of the card. -->
         <span class="launch-btn">Open Tracker &rarr;</span>
       </a>
     </main>
 
+    <!-- Reassurance shown below the grid about where app data is stored. -->
     <footer class="hub-footer">
       All data is saved locally on your device.
     </footer>

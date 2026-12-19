@@ -249,6 +249,55 @@
       <div id="weightHistory" style="margin-top:12px;"></div>
     </div>
 
+    <!-- Local Weight Reminder Settings (Notification shown while app is open or on next launch) -->
+    <div class="card">
+      <h2>Weight Log Reminder</h2>
+      <div class="item-meta" style="margin-bottom:8px;">
+        Local notifications are scheduled by this app. They fire while NutriTrack is open; if you miss the time, the reminder is shown the next time you open the app.
+      </div>
+      <div class="row">
+        <label style="flex:1; display:flex; align-items:center; gap:6px;">
+          <input type="checkbox" id="weightReminderEnabled" /> Enable reminder
+        </label>
+        <div style="flex:1">
+          <label class="item-meta" for="weightReminderTime">Reminder time</label>
+          <input type="time" id="weightReminderTime" value="09:00" />
+        </div>
+      </div>
+      <!-- Schedule mode decides which extra fields apply below: interval or weekdays -->
+      <div class="row" style="margin-top:4px;">
+        <div style="flex:1">
+          <label class="item-meta" for="weightReminderMode">Schedule</label>
+          <select id="weightReminderMode">
+            <option value="daily">Every day</option>
+            <option value="weekly">Days of the week</option>
+            <option value="interval">Every N days</option>
+          </select>
+        </div>
+        <!-- "Every N days" input is only relevant in interval mode -->
+        <div style="flex:1" id="weightReminderIntervalWrap">
+          <label class="item-meta" for="weightReminderInterval">Every N days</label>
+          <input type="text" id="weightReminderInterval" inputmode="numeric" value="7" placeholder="e.g. 3" />
+        </div>
+      </div>
+      <!-- Weekday checkboxes (0=Sun ... 6=Sat); used only in weekly mode -->
+      <div id="weightReminderDaysWrap" class="row" style="margin-top:6px; gap:10px; flex-wrap:wrap;">
+        <label><input type="checkbox" data-reminder-day="1" /> Mon</label>
+        <label><input type="checkbox" data-reminder-day="2" /> Tue</label>
+        <label><input type="checkbox" data-reminder-day="3" /> Wed</label>
+        <label><input type="checkbox" data-reminder-day="4" /> Thu</label>
+        <label><input type="checkbox" data-reminder-day="5" /> Fri</label>
+        <label><input type="checkbox" data-reminder-day="6" /> Sat</label>
+        <label><input type="checkbox" data-reminder-day="0" /> Sun</label>
+      </div>
+      <!-- Notification permission opt-in plus a one-off test to confirm delivery -->
+      <div class="row" style="margin-top:10px;">
+        <button class="btn btn-blue" id="enableWeightRemindersBtn" style="flex:1">Enable Notifications</button>
+        <button class="btn btn-outline" id="testWeightReminderBtn" style="flex:1">Send Test Notification</button>
+      </div>
+      <div id="weightReminderStatus" class="item-meta" style="margin-top:6px;">Notifications are off.</div>
+    </div>
+
     <!-- Daily Calorie/Water Targets, Optional USDA API Key & Local JSON Backup/Restore Card -->
     <div class="card">
       <h2>Daily Targets & Local Backup</h2>
@@ -281,7 +330,7 @@
 
 </div>
 
-<!-- BOTTOM NAVIGATION BAR -->
+<!-- BOTTOM NAVIGATION BAR: each button shows its matching #tab-* panel and .active state -->
 <nav class="tab-bar">
   <button class="tab-btn active" id="nav-today">Today</button>
   <button class="tab-btn" id="nav-search">Food</button>
@@ -294,6 +343,7 @@
   <div class="modal-card">
     <h2 id="modalTitle" class="modal-title"></h2>
     <p id="modalMessage" class="modal-message"></p>
+    <!-- Dialog inputs are injected here dynamically by app.js per use -->
     <div id="modalFields" class="modal-fields"></div>
     <div class="modal-actions">
       <button type="button" class="btn btn-outline" id="modalCancelBtn">Cancel</button>

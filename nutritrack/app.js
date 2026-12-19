@@ -8,6 +8,8 @@
 const STORAGE_KEY = 'nutritrack_local_v1';       // Key used in browser localStorage
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;   // 7 days in milliseconds for backup reminder
 const MEAL_SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks']; // Fixed daily meal categories
+// Persisted state shape. `logs` is keyed by local "YYYY-MM-DD" date.
+// `weightReminder` holds the local notification schedule (only checked while the app runs).
 const DEFAULT_STATE = {
   goals: { calories: 2000, water: 80 },
   usdaApiKey: '',
@@ -15,14 +17,25 @@ const DEFAULT_STATE = {
   customFoods: [],
   weights: [],
   lastBackup: null,
-  bannerSnoozedUntil: 0
+  bannerSnoozedUntil: 0,
+  weightReminder: {
+    enabled: false,
+    time: '09:00',       // 24h "HH:MM" local time
+    mode: 'weekly',      // 'daily' | 'weekly' | 'interval'
+    days: [1, 3, 5],     // weekday numbers for 'weekly' mode (0 = Sunday)
+    intervalDays: 7,     // spacing for 'interval' mode
+    lastSentDate: ''     // "YYYY-MM-DD" of the last notification actually shown
+  }
 };
 
+// Local-date key for a Date; calling toISOString directly could shift the day.
 function getLocalDateString(date = new Date()) {
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
   return localDate.toISOString().split('T')[0];
 }
 
+// Fill in missing fields so older or partial backups stay loadable.
+// Arrays are type-checked so malformed JSON cannot break state consumers.
 function mergeStateDefaults(incoming) {
   return {
     ...DEFAULT_STATE,
@@ -34,10 +47,17 @@ function mergeStateDefaults(incoming) {
     usdaApiKey: typeof incoming?.usdaApiKey === 'string' ? incoming.usdaApiKey : '',
     logs: incoming && incoming.logs && typeof incoming.logs === 'object' ? incoming.logs : {},
     customFoods: Array.isArray(incoming?.customFoods) ? incoming.customFoods : [],
-    weights: Array.isArray(incoming?.weights) ? incoming.weights : []
+    weights: Array.isArray(incoming?.weights) ? incoming.weights : [],
+    weightReminder: {
+      ...DEFAULT_STATE.weightReminder,
+      ...(incoming?.weightReminder && typeof incoming.weightReminder === 'object' ? incoming.weightReminder : {}),
+      // `days` always becomes an array, even if a backup omits or corrupts it.
+      days: Array.isArray(incoming?.weightReminder?.days) ? incoming.weightReminder.days : [...DEFAULT_STATE.weightReminder.days]
+    }
   };
 }
 
+// Parse saved state; any read/parse failure yields a fresh default state.
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -56,21 +76,45 @@ let scannerActive = false; // Tracks whether the camera barcode scanner is runni
 let mediaStream = null;    // Active WebRTC camera stream
 let scanLoopTimer = null;  // Interval timer for native BarcodeDetector polling
 let html5QrInstance = null;// Fallback scanner instance for iOS Safari
-let activeModalResolver = null;
+let activeModalResolver = null; // Promise resolver for the modal currently on screen
 
 // Set date picker to today's local date on initial load
 const dateInput = document.getElementById('activeDate');
 dateInput.value = getLocalDateString();
 dateInput.addEventListener('change', renderAll);
 
+// Empty a DOM node in place, keeping the node itself and its listeners.
 function clearElement(el) {
   while (el.firstChild) el.removeChild(el.firstChild);
 }
 
-function buildMacroText(item) {
-  return `${item.calories} kcal • P: ${item.p}g C: ${item.c}g F: ${item.f}g`;
+// One-decimal rounding shared by all numeric inputs; non-numbers become 0.
+function round1(value) {
+  return Math.round((Number(value) || 0) * 10) / 10;
 }
 
+// Macro values use the same one-decimal rule as calories.
+function roundMacro(value) {
+  return round1(value);
+}
+
+// Display helper: one decimal max, without a trailing ".0".
+function formatNumber1(value) {
+  const rounded = round1(value);
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+// Macro display alias for formatNumber1.
+function formatMacroValue(value) {
+  return formatNumber1(value);
+}
+
+// Compact "kcal / P / C / F" line used on search results and meal rows.
+function buildMacroText(item) {
+  return `${formatNumber1(item.calories || 0)} kcal • P: ${formatNumber1(item.p)}g C: ${formatNumber1(item.c)}g F: ${formatNumber1(item.f)}g`;
+}
+
+// Small helper for the many action buttons built during rendering.
 function createButton(text, className, onClick) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -80,14 +124,18 @@ function createButton(text, className, onClick) {
   return button;
 }
 
+// Build a modal input from a field descriptor. `options` entries may be plain
+// strings or { value, label } objects; values are stringified for comparison.
 function createFieldInput(field) {
   if (field.type === 'select') {
     const select = document.createElement('select');
     (field.options || []).forEach(optionValue => {
       const option = document.createElement('option');
-      option.value = optionValue;
-      option.textContent = optionValue;
-      if (field.value === optionValue) option.selected = true;
+      const value = typeof optionValue === 'object' && optionValue !== null ? optionValue.value : optionValue;
+      const label = typeof optionValue === 'object' && optionValue !== null ? optionValue.label : optionValue;
+      option.value = String(value);
+      option.textContent = label;
+      if (String(field.value) === String(value)) option.selected = true;
       select.appendChild(option);
     });
     return select;
@@ -97,11 +145,189 @@ function createFieldInput(field) {
   input.type = field.type || 'text';
   if (field.value !== undefined) input.value = field.value;
   if (field.min !== undefined) input.min = field.min;
+  if (field.max !== undefined) input.max = field.max;
   if (field.step !== undefined) input.step = field.step;
   if (field.placeholder) input.placeholder = field.placeholder;
+  if (field.inputMode) input.inputMode = field.inputMode;
+  if (field.pattern) input.pattern = field.pattern;
+  if (field.autocomplete) input.autocomplete = field.autocomplete;
   return input;
 }
 
+// Canonical measure shape: { id, label, grams|null, calories, p, c, f, isDefault }.
+// Returns null when any macro is non-numeric, so callers can filter bad data.
+function normalizePortion(portion, fallbackLabel = '1 serving') {
+  if (!portion) return null;
+  const calories = Number(portion.calories);
+  const p = Number(portion.p);
+  const c = Number(portion.c);
+  const f = Number(portion.f);
+  if ([calories, p, c, f].some(n => Number.isNaN(n))) return null;
+  return {
+    id: portion.id || fallbackLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    label: portion.label || fallbackLabel,
+    grams: Number.isFinite(Number(portion.grams)) ? round1(portion.grams) : null,
+    calories: round1(calories),
+    p: round1(p),
+    c: round1(c),
+    f: round1(f),
+    isDefault: !!portion.isDefault
+  };
+}
+
+// Remove measures that share the same label + grams + macros; order is kept.
+function dedupePortions(portions) {
+  const seen = new Set();
+  return portions.filter(portion => {
+    const key = `${portion.label}|${portion.grams ?? ''}|${portion.calories}|${portion.p}|${portion.c}|${portion.f}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// Derive per-100 g macros: prefer an explicit 100 g measure, otherwise scale
+// from the first weighed measure. Returns null when no measure has grams.
+function getPer100Base(item) {
+  const portions = Array.isArray(item?.portions) ? item.portions : [];
+  const exact100 = portions.find(p => Number(p?.grams) === 100);
+  if (exact100) {
+    return {
+      calories: Number(exact100.calories) || 0,
+      p: Number(exact100.p) || 0,
+      c: Number(exact100.c) || 0,
+      f: Number(exact100.f) || 0
+    };
+  }
+
+  const withGrams = portions.find(p => Number(p?.grams) > 0);
+  if (withGrams) {
+    const factor = 100 / Number(withGrams.grams);
+    return {
+      calories: (Number(withGrams.calories) || 0) * factor,
+      p: (Number(withGrams.p) || 0) * factor,
+      c: (Number(withGrams.c) || 0) * factor,
+      f: (Number(withGrams.f) || 0) * factor
+    };
+  }
+
+  return null;
+}
+
+// Quantity display string: one decimal max (used in logged item labels).
+function formatQty(value) {
+  return formatNumber1(round1(value));
+}
+
+// Normalize a food's measures, synthesize 100 g / 1 oz when a gram base exists,
+// and elect exactly one default (100 g > serving-like label > first measure).
+function ensureStandardPortions(item) {
+  const portions = dedupePortions((item?.portions || []).map((p, idx) => normalizePortion(p, `Serving ${idx + 1}`)).filter(Boolean));
+  const base = getPer100Base({ portions });
+  if (base) {
+    base.calories = round1(base.calories);
+    base.p = round1(base.p);
+    base.c = round1(base.c);
+    base.f = round1(base.f);
+  }
+
+  if (base) {
+    // Detect existing standard measures by grams or by label before adding any.
+    const has100 = portions.some(p => Number(p.grams) === 100 || /(^|\b)100\s*g(\b|$)/i.test(p.label || ''));
+    const hasOz = portions.some(p => Math.abs((Number(p.grams) || 0) - 28.349523125) < 0.2 || /(^|\b)1\s*oz(\b|$)/i.test(p.label || ''));
+    if (!has100) {
+      // 100 g baseline, derived from the per-100 base above.
+      portions.unshift(normalizePortion({
+        id: makePortionId(item?.source || 'food', '100g', 100),
+        label: '100 g',
+        grams: 100,
+        calories: base.calories,
+        p: base.p,
+        c: base.c,
+        f: base.f,
+        isDefault: !portions.some(p => p.isDefault)
+      }, '100 g'));
+    }
+    if (!hasOz) {
+      // 1 oz (28.35 g) inserted directly after the 100 g measure when possible.
+      const ozGrams = 28.349523125;
+      const ozLabel = '1 oz (28.3 g)';
+      const ozPortion = normalizePortion({
+        id: makePortionId(item?.source || 'food', '1oz', ozGrams),
+        label: ozLabel,
+        grams: ozGrams,
+        calories: (base.calories * ozGrams) / 100,
+        p: (base.p * ozGrams) / 100,
+        c: (base.c * ozGrams) / 100,
+        f: (base.f * ozGrams) / 100
+      }, ozLabel);
+      const insertAt = portions.findIndex(p => Number(p.grams) === 100) >= 0 ? portions.findIndex(p => Number(p.grams) === 100) + 1 : portions.length;
+      portions.splice(insertAt, 0, ozPortion);
+    }
+  }
+
+  const cleaned = dedupePortions(portions.filter(Boolean));
+  if (cleaned.length) {
+    // Clear stale flags, then mark one default so the picker opens sensibly.
+    cleaned.forEach(p => { p.isDefault = false; });
+    const preferred = cleaned.find(p => Number(p.grams) === 100)
+      || cleaned.find(p => /serving/i.test(p.label || ''))
+      || cleaned[0];
+    if (preferred) preferred.isDefault = true;
+  }
+  return cleaned;
+}
+
+// All usable measures for a food; legacy single-serving items are converted
+// into a one-item `portions` array before the normal standardization.
+function getFoodPortions(item) {
+  if (Array.isArray(item?.portions) && item.portions.length) {
+    const normalized = ensureStandardPortions(item);
+    if (normalized.length) return normalized;
+  }
+  // Backward compatibility for old single-serving items
+  const fallback = [normalizePortion({
+    id: 'serving',
+    label: item?.serving || '1 serving',
+    calories: item?.calories || 0,
+    p: item?.p || 0,
+    c: item?.c || 0,
+    f: item?.f || 0,
+    isDefault: true
+  }, item?.serving || '1 serving')].filter(Boolean);
+  return ensureStandardPortions({ ...item, portions: fallback });
+}
+
+// Flagged default measure, falling back to the first one if none is flagged.
+function getDefaultPortion(item) {
+  const portions = getFoodPortions(item);
+  return portions.find(p => p.isDefault) || portions[0];
+}
+
+// Multiply a measure's macros by an amount; calories are clamped at zero.
+function scalePortion(portion, qty) {
+  return {
+    calories: Math.max(0, round1((portion.calories || 0) * qty)),
+    p: round1((portion.p || 0) * qty),
+    c: round1((portion.c || 0) * qty),
+    f: round1((portion.f || 0) * qty)
+  };
+}
+
+// Metadata line shown on search results: measure count + the default's macros.
+function formatPortionSummary(item) {
+  const portions = getFoodPortions(item);
+  const def = portions.find(p => p.isDefault) || portions[0];
+  const countLabel = portions.length === 1 ? '1 measure' : `${portions.length} measures`;
+  return `${countLabel} • default: ${def.label} • ${buildMacroText(def)}`;
+}
+
+// Stable slug for a portion id: prefix-label-grams.
+function makePortionId(prefix, label, grams) {
+  return `${prefix}-${label}-${grams ?? 'na'}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+}
+
+// Hide the modal, clear staged fields, and settle the pending openModal promise.
 function closeModal(result) {
   const modal = document.getElementById('appModal');
   modal.classList.add('hidden');
@@ -114,6 +340,8 @@ function closeModal(result) {
   }
 }
 
+// Promise-based dialog. Field descriptors become inputs; the result is
+// { confirmed, values } with values keyed by each field's `name`.
 function openModal({ title, message, confirmText = 'OK', cancelText = 'Cancel', hideCancel = false, fields = [] }) {
   const modal = document.getElementById('appModal');
   const titleEl = document.getElementById('modalTitle');
@@ -156,28 +384,63 @@ function openModal({ title, message, confirmText = 'OK', cancelText = 'Cancel', 
   });
 }
 
+// OK-only dialog used for errors and informational messages.
 async function showAlert(message, title = 'Notice') {
   await openModal({ title, message, confirmText: 'OK', hideCancel: true });
 }
 
+// Yes/No dialog; resolves to a boolean.
 async function showConfirm(message, title = 'Confirm', confirmText = 'Confirm') {
   const result = await openModal({ title, message, confirmText, cancelText: 'Cancel' });
   return result.confirmed;
 }
 
+// Single-field prompt: a positive quantity rounded to one decimal, or null.
 async function showQuantityModal(title, message, value = '1') {
   const result = await openModal({
     title,
     message,
     confirmText: 'Save',
-    fields: [{ name: 'quantity', label: 'Quantity', type: 'number', value, min: '0.1', step: '0.1' }]
+    fields: [{ name: 'quantity', label: 'Quantity', type: 'text', value, inputMode: 'decimal', placeholder: 'e.g. 1.5' }]
   });
 
   if (!result.confirmed) return null;
-  const qty = parseFloat(result.values.quantity);
+  const qty = round1(parseFloat(result.values.quantity));
   return qty > 0 ? qty : null;
 }
 
+// Measure + amount prompt. The select's values are indexes into the food's
+// portions array; resolves to { qty, portion } or null when cancelled/invalid.
+async function showPortionPickerModal({ title, message, item, confirmText = 'Log', defaultQty = '1' }) {
+  const portions = getFoodPortions(item);
+  const defaultPortion = portions.find(p => p.isDefault) || portions[0];
+  const result = await openModal({
+    title,
+    message,
+    confirmText,
+    fields: [
+      {
+        name: 'portionIndex',
+        label: 'Measure',
+        type: 'select',
+        value: String(Math.max(0, portions.indexOf(defaultPortion))),
+        options: portions.map((portion, index) => ({
+          value: String(index),
+          label: `${portion.label} (${buildMacroText(portion)})`
+        }))
+      },
+      { name: 'quantity', label: 'Amount', type: 'text', value: defaultQty, inputMode: 'decimal', placeholder: 'e.g. 1.5' }
+    ]
+  });
+
+  if (!result.confirmed) return null;
+  const qty = round1(parseFloat(result.values.quantity));
+  const portion = portions[Number(result.values.portionIndex)] || defaultPortion;
+  if (!(qty > 0) || !portion) return null;
+  return { qty, portion };
+}
+
+// Wire up one-time listeners for controls that exist in the static HTML.
 function bindStaticEvents() {
   document.getElementById('backupNowBtn').addEventListener('click', exportBackup);
   document.getElementById('backupLaterBtn').addEventListener('click', snoozeBackupBanner);
@@ -218,6 +481,18 @@ function bindStaticEvents() {
   document.getElementById('exportBackupBtn').addEventListener('click', exportBackup);
   document.getElementById('importBackupBtn').addEventListener('click', triggerImport);
   document.getElementById('importFileInput').addEventListener('change', (event) => { void importBackup(event); });
+  document.getElementById('enableWeightRemindersBtn').addEventListener('click', () => { void requestWeightReminderPermission(); });
+  document.getElementById('testWeightReminderBtn').addEventListener('click', () => { void showWeightReminderNotification(true); });
+  document.getElementById('weightReminderEnabled').addEventListener('change', saveWeightReminderSettings);
+  document.getElementById('weightReminderTime').addEventListener('change', saveWeightReminderSettings);
+  document.getElementById('weightReminderMode').addEventListener('change', () => {
+    syncWeightReminderModeUI();
+    saveWeightReminderSettings();
+  });
+  document.getElementById('weightReminderInterval').addEventListener('change', saveWeightReminderSettings);
+  document.querySelectorAll('[data-reminder-day]').forEach(el => {
+    el.addEventListener('change', saveWeightReminderSettings);
+  });
   document.getElementById('nav-today').addEventListener('click', () => switchTab('today'));
   document.getElementById('nav-search').addEventListener('click', () => switchTab('search'));
   document.getElementById('nav-history').addEventListener('click', () => switchTab('history'));
@@ -420,6 +695,7 @@ async function exportHistoryCSV() {
 // =========================================================================
 // 4. WATER TRACKING, QUICK-ADD & COPY YESTERDAY'S MEAL
 // =========================================================================
+// Adjust water for the selected date, clamped so it never goes below zero.
 function addWater(oz) {
   const day = getDayLog(dateInput.value);
   day.water = Math.max(0, day.water + oz);
@@ -436,16 +712,16 @@ async function logQuickAdd() {
   }
 
   const name = document.getElementById('quickName').value.trim() || 'Quick Entry';
-  const p = Math.round(parseFloat(document.getElementById('quickP').value) || 0);
-  const c = Math.round(parseFloat(document.getElementById('quickC').value) || 0);
-  const f = Math.round(parseFloat(document.getElementById('quickF').value) || 0);
+  const p = round1(parseFloat(document.getElementById('quickP').value) || 0);
+  const c = round1(parseFloat(document.getElementById('quickC').value) || 0);
+  const f = round1(parseFloat(document.getElementById('quickF').value) || 0);
   const selectedMeal = document.getElementById('targetMealSelect').value || 'Breakfast';
 
   const day = getDayLog(dateInput.value);
   day.foods.push({
     meal: selectedMeal,
     name,
-    calories: Math.round(cal),
+    calories: round1(cal),
     p,
     c,
     f
@@ -483,9 +759,34 @@ async function copyYesterdayMeal(mealName) {
 // =========================================================================
 // 5. UNIFIED MULTI-DATABASE FOOD SEARCH (CUSTOM + USDA + OPEN FOOD FACTS)
 // =========================================================================
+// Normalize a saved recipe so search/logging see consistent measures and
+// one-decimal macros derived from its default portion.
+function normalizeCustomFood(cf) {
+  const portions = getFoodPortions({
+    serving: cf.serving || '1 serving',
+    calories: cf.calories || 0,
+    p: cf.p || 0,
+    c: cf.c || 0,
+    f: cf.f || 0,
+    portions: cf.portions
+  });
+  const def = portions.find(p => p.isDefault) || portions[0];
+  return {
+    ...cf,
+    serving: def?.label || cf.serving || '1 serving',
+    calories: round1(def?.calories || 0),
+    p: roundMacro(def?.p || 0),
+    c: roundMacro(def?.c || 0),
+    f: roundMacro(def?.f || 0),
+    portions
+  };
+}
+
+// Case-insensitive match on recipe name or ingredient list, tagged source 'Custom'.
 function searchLocalCustomFoods(query) {
   const q = query.toLowerCase();
   return state.customFoods
+    .map(normalizeCustomFood)
     .filter(cf => cf.name.toLowerCase().includes(q) || (cf.ingredients && cf.ingredients.toLowerCase().includes(q)))
     .map(cf => ({
       ...cf,
@@ -493,11 +794,101 @@ function searchLocalCustomFoods(query) {
     }));
 }
 
+// Build OFF measures from nutriments: a 100 g baseline when per-100 values
+// exist, plus a serving measure (direct serving nutrients, else scaled per-100).
+function buildOpenFoodFactsPortions(p) {
+  const n = p.nutriments || {};
+  const per100 = {
+    calories: Number(n['energy-kcal_100g']),
+    p: Number(n.proteins_100g),
+    c: Number(n.carbohydrates_100g),
+    f: Number(n.fat_100g)
+  };
+  const hasPer100 = Object.values(per100).every(v => Number.isFinite(v));
+  const portions = [];
+
+  if (hasPer100) {
+    portions.push(normalizePortion({
+      id: makePortionId('off', '100g', 100),
+      label: '100 g',
+      grams: 100,
+      calories: per100.calories,
+      p: per100.p,
+      c: per100.c,
+      f: per100.f
+    }, '100 g'));
+  }
+
+  const servingQty = Number(p.serving_quantity);
+  const servingLabel = (p.serving_size || '').trim();
+  const hasServingNutrients = ['energy-kcal_serving', 'proteins_serving', 'carbohydrates_serving', 'fat_serving']
+    .some(k => Number.isFinite(Number(n[k])));
+
+  if (servingLabel || Number.isFinite(servingQty) || hasServingNutrients) {
+    const servingCalories = Number.isFinite(Number(n['energy-kcal_serving']))
+      ? Number(n['energy-kcal_serving'])
+      : (hasPer100 && Number.isFinite(servingQty) ? (per100.calories * servingQty) / 100 : NaN);
+    const servingP = Number.isFinite(Number(n.proteins_serving))
+      ? Number(n.proteins_serving)
+      : (hasPer100 && Number.isFinite(servingQty) ? (per100.p * servingQty) / 100 : NaN);
+    const servingC = Number.isFinite(Number(n.carbohydrates_serving))
+      ? Number(n.carbohydrates_serving)
+      : (hasPer100 && Number.isFinite(servingQty) ? (per100.c * servingQty) / 100 : NaN);
+    const servingF = Number.isFinite(Number(n.fat_serving))
+      ? Number(n.fat_serving)
+      : (hasPer100 && Number.isFinite(servingQty) ? (per100.f * servingQty) / 100 : NaN);
+
+    if ([servingCalories, servingP, servingC, servingF].every(v => Number.isFinite(v))) {
+      const grams = Number.isFinite(servingQty) ? servingQty : null;
+      const label = servingLabel
+        ? (grams && !/[\d.]+\s*g\b/i.test(servingLabel) ? `1 serving (${servingLabel}, ${grams} g)` : `1 serving (${servingLabel})`)
+        : (grams ? `1 serving (${grams} g)` : '1 serving');
+      portions.push(normalizePortion({
+        id: makePortionId('off', label, grams),
+        label,
+        grams,
+        calories: servingCalories,
+        p: servingP,
+        c: servingC,
+        f: servingF,
+        isDefault: true
+      }, label));
+    }
+  }
+
+  const cleaned = dedupePortions(portions.filter(Boolean));
+  if (cleaned.length && !cleaned.some(p => p.isDefault)) {
+    // Prefer serving when available, otherwise 100g
+    const serving = cleaned.find(p => /serving/i.test(p.label));
+    (serving || cleaned[0]).isDefault = true;
+  }
+  return cleaned;
+}
+
+// Map an OFF product to the app's item shape; null when no usable measures.
+// Top-level macros mirror the default portion for quick display.
+function mapOpenFoodFactsProduct(p) {
+  const portions = buildOpenFoodFactsPortions(p);
+  if (!portions.length) return null;
+  const def = portions.find(portion => portion.isDefault) || portions[0];
+  return {
+    name: `${p.product_name}${p.brands ? ' (' + p.brands + ')' : ''}`,
+    source: 'OFF',
+    portions,
+    serving: def.label,
+    calories: round1(def.calories),
+    p: round1(def.p),
+    c: round1(def.c),
+    f: round1(def.f)
+  };
+}
+
+// Try two OFF endpoints in sequence; the second is a fallback for the first.
 async function fetchOpenFoodFacts(query) {
   const headers = { 'User-Agent': 'NutriTrackLocal/1.0 (Personal Web App)' };
   const endpoints = [
-    `https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&page_size=8&fields=product_name,brands,serving_size,nutriments`,
-    `https://world.openfoodfacts.org/api/v2/search?search_terms=${encodeURIComponent(query)}&page_size=8&fields=product_name,brands,serving_size,nutriments`
+    `https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&page_size=8&fields=product_name,brands,serving_size,serving_quantity,nutriments`,
+    `https://world.openfoodfacts.org/api/v2/search?search_terms=${encodeURIComponent(query)}&page_size=8&fields=product_name,brands,serving_size,serving_quantity,nutriments`
   ];
 
   let data = null;
@@ -517,20 +908,75 @@ async function fetchOpenFoodFacts(query) {
     }
   }
 
+  // Both endpoints failed; surface the last error to queryAllFoodDatabases.
   if (!data) throw new Error(`OFF (${lastErr})`);
 
+  // v2 search uses `hits`, the older endpoint uses `products`.
   const rawList = data.hits || data.products || [];
-  return rawList.filter(p => p.product_name && p.nutriments).map(p => ({
-    name: `${p.product_name}${p.brands ? ' (' + p.brands + ')' : ''}`,
-    serving: p.serving_size || '100g',
-    calories: Math.round(p.nutriments['energy-kcal_serving'] || p.nutriments['energy-kcal_100g'] || 0),
-    p: Math.round(p.nutriments.proteins_serving || p.nutriments.proteins_100g || 0),
-    c: Math.round(p.nutriments.carbohydrates_serving || p.nutriments.carbohydrates_100g || 0),
-    f: Math.round(p.nutriments.fat_serving || p.nutriments.fat_100g || 0),
-    source: 'OFF'
-  }));
+  return rawList
+    .filter(p => p.product_name && p.nutriments)
+    .map(mapOpenFoodFactsProduct)
+    .filter(Boolean);
 }
 
+// USDA FDC nutrients are per 100 g; scale them into every reported household
+// measure (foodPortions) and the servingSize when it is gram-based.
+function buildUsdaPortions(food, base) {
+  const portions = [];
+  portions.push(normalizePortion({
+    id: makePortionId('usda', '100g', 100),
+    label: '100 g',
+    grams: 100,
+    calories: base.calories,
+    p: base.p,
+    c: base.c,
+    f: base.f,
+    isDefault: true
+  }, '100 g'));
+
+  const foodPortions = Array.isArray(food.foodPortions) ? food.foodPortions : [];
+  foodPortions.forEach((fp, idx) => {
+    const grams = Number(fp.gramWeight);
+    if (!Number.isFinite(grams) || grams <= 0) return;
+    const amount = Number(fp.amount) || 1;
+    const unit = fp.measureUnit?.name || fp.measureUnit?.abbreviation || '';
+    const modifier = (fp.modifier || fp.portionDescription || fp.householdServingFullText || '').trim();
+    const qtyLabel = Number.isInteger(amount) ? String(amount) : String(amount);
+    const baseLabel = [qtyLabel, unit, modifier].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim() || `Portion ${idx + 1}`;
+    const label = `${baseLabel} (${formatNumber1(grams)} g)`;
+    portions.push(normalizePortion({
+      id: makePortionId('usda', baseLabel, grams),
+      label,
+      grams,
+      calories: (base.calories * grams) / 100,
+      p: (base.p * grams) / 100,
+      c: (base.c * grams) / 100,
+      f: (base.f * grams) / 100
+    }, label));
+  });
+
+  const servingSize = Number(food.servingSize);
+  const servingUnit = (food.servingSizeUnit || '').toLowerCase();
+  if (Number.isFinite(servingSize) && servingSize > 0 && ['g', 'grm', 'gram', 'grams'].includes(servingUnit)) {
+    const household = (food.householdServingFullText || '').trim();
+    const label = household ? `1 serving (${household}, ${servingSize} g)` : `1 serving (${servingSize} g)`;
+    portions.push(normalizePortion({
+      id: makePortionId('usda', label, servingSize),
+      label,
+      grams: servingSize,
+      calories: (base.calories * servingSize) / 100,
+      p: (base.p * servingSize) / 100,
+      c: (base.c * servingSize) / 100,
+      f: (base.f * servingSize) / 100
+    }, label));
+  }
+
+  const cleaned = dedupePortions(portions.filter(Boolean));
+  if (cleaned.length && !cleaned.some(p => p.isDefault)) cleaned[0].isDefault = true;
+  return cleaned;
+}
+
+// Search FDC; falls back to the public DEMO_KEY when no key is configured.
 async function fetchUSDAFoods(query) {
   const apiKey = (state.usdaApiKey || '').trim() || 'DEMO_KEY';
   const res = await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${encodeURIComponent(query)}&pageSize=8&api_key=${encodeURIComponent(apiKey)}`);
@@ -538,15 +984,23 @@ async function fetchUSDAFoods(query) {
   const data = await res.json();
 
   return (data.foods || []).map(f => {
-    const getN = (num) => Math.round((f.foodNutrients.find(n => n.nutrientNumber === num) || {}).value || 0);
+    // FDC nutrient numbers: 208 kcal, 203 protein, 205 carbs, 204 fat.
+    const getN = (num) => {
+      const nutrient = (f.foodNutrients || []).find(n => String(n.nutrientNumber) === String(num));
+      return Number(nutrient?.value || 0);
+    };
+    const base = { calories: getN('208'), p: getN('203'), c: getN('205'), f: getN('204') };
+    const portions = buildUsdaPortions(f, base);
+    const def = portions.find(portion => portion.isDefault) || portions[0];
     return {
       name: f.description,
-      serving: '100g',
-      calories: getN('208'),
-      p: getN('203'),
-      c: getN('205'),
-      f: getN('204'),
-      source: 'USDA'
+      source: 'USDA',
+      portions,
+      serving: def.label,
+      calories: round1(def.calories),
+      p: round1(def.p),
+      c: round1(def.c),
+      f: round1(def.f)
     };
   });
 }
@@ -612,7 +1066,7 @@ async function searchOnlineFood() {
 
     const meta = document.createElement('div');
     meta.className = 'item-meta';
-    meta.textContent = `[${item.source}] ${item.serving} • ${buildMacroText(item)}`;
+    meta.textContent = `[${item.source}] ${formatPortionSummary(item)}`;
     info.append(title, meta);
 
     row.appendChild(info);
@@ -621,24 +1075,37 @@ async function searchOnlineFood() {
   });
 }
 
-// Prompt for serving multiplier and append a food item to the active date & meal slot
+// Prompt for measure + amount and append a food item to the active date & meal slot
 async function logFoodItem(item) {
   const selectedMeal = document.getElementById('targetMealSelect').value || 'Breakfast';
-  const qty = await showQuantityModal(
-    'Log Food',
-    `How many servings of ${item.name} should be logged to ${selectedMeal}? (${item.calories} kcal per serving)`,
-    '1'
-  );
-  if (!qty) return;
+  const selection = await showPortionPickerModal({
+    title: 'Log Food',
+    message: `Choose a measure and amount for ${item.name} to log to ${selectedMeal}.`,
+    item,
+    confirmText: 'Log',
+    defaultQty: '1'
+  });
+  if (!selection) return;
 
+  const { qty, portion } = selection;
+  const scaled = scalePortion(portion, qty);
   const day = getDayLog(dateInput.value);
   day.foods.push({
     meal: selectedMeal,
-    name: `${item.name} (x${qty})`,
-    calories: Math.round(item.calories * qty),
-    p: Math.round(item.p * qty),
-    c: Math.round(item.c * qty),
-    f: Math.round(item.f * qty)
+    name: `${item.name} (${formatQty(qty)} x ${portion.label})`,
+    baseName: item.name,
+    quantity: round1(qty),
+    portionLabel: portion.label,
+    basePerUnit: {
+      calories: round1(portion.calories),
+      p: round1(portion.p),
+      c: round1(portion.c),
+      f: round1(portion.f)
+    },
+    calories: scaled.calories,
+    p: scaled.p,
+    c: scaled.c,
+    f: scaled.f
   });
   saveState();
   switchTab('today');
@@ -650,35 +1117,102 @@ function removeFood(idx) {
   saveState();
 }
 
+// Read an amount from a log entry: explicit `quantity` first, then the legacy
+// "(N x ...)" suffix baked into the name; assumes 1 if neither is present.
+function parseLoggedQuantity(item) {
+  if (Number.isFinite(Number(item?.quantity)) && Number(item.quantity) > 0) return round1(Number(item.quantity));
+  const match = String(item?.name || '').match(/\(([\d.]+)\s*x\s+/i);
+  if (match) {
+    const qty = parseFloat(match[1]);
+    if (qty > 0) return round1(qty);
+  }
+  return 1;
+}
+
+// Prefer the stored base name; fall back to stripping the legacy quantity suffix.
+function getLoggedBaseName(item) {
+  if (item?.baseName) return item.baseName;
+  const name = String(item?.name || 'Quick Entry');
+  const stripped = name.replace(/\s*\([\d.]+\s*x\s+.*\)\s*$/i, '').trim();
+  return stripped || name;
+}
+
+// Edit a logged entry. A changed quantity recomputes macros from stored
+// per-unit values; otherwise manual macro edits update per-unit to match.
 async function editFood(idx) {
   const item = getDayLog(dateInput.value).foods[idx];
   if (!item) return;
 
+  const existingQty = parseLoggedQuantity(item);
+  const basePerUnit = item.basePerUnit && typeof item.basePerUnit === 'object'
+    ? {
+        calories: Number(item.basePerUnit.calories) || 0,
+        p: Number(item.basePerUnit.p) || 0,
+        c: Number(item.basePerUnit.c) || 0,
+        f: Number(item.basePerUnit.f) || 0
+      }
+    : {
+        calories: (Number(item.calories) || 0) / existingQty,
+        p: (Number(item.p) || 0) / existingQty,
+        c: (Number(item.c) || 0) / existingQty,
+        f: (Number(item.f) || 0) / existingQty
+      };
+  const portionLabel = item.portionLabel || (String(item.name).match(/\([\d.]+\s*x\s+(.*)\)\s*$/i)?.[1] || 'serving');
+
   const result = await openModal({
     title: 'Edit Food Entry',
-    message: 'Update the logged meal, calories, and macros.',
+    message: 'Update meal, quantity, or details. Changing quantity recalculates calories/macros from the logged portion.',
     confirmText: 'Save',
     fields: [
       { name: 'meal', label: 'Meal', type: 'select', value: item.meal || 'Snacks', options: MEAL_SLOTS },
-      { name: 'name', label: 'Label', type: 'text', value: item.name },
-      { name: 'calories', label: 'Calories', type: 'number', value: item.calories, min: '0', step: '1' },
-      { name: 'p', label: 'Protein (g)', type: 'number', value: item.p, min: '0', step: '1' },
-      { name: 'c', label: 'Carbs (g)', type: 'number', value: item.c, min: '0', step: '1' },
-      { name: 'f', label: 'Fat (g)', type: 'number', value: item.f, min: '0', step: '1' }
+      { name: 'name', label: 'Label', type: 'text', value: getLoggedBaseName(item) },
+      { name: 'quantity', label: `Quantity (${portionLabel})`, type: 'text', value: formatQty(existingQty), inputMode: 'decimal', placeholder: 'e.g. 1.5' },
+      { name: 'calories', label: 'Calories', type: 'text', value: formatNumber1(item.calories), inputMode: 'decimal' },
+      { name: 'p', label: 'Protein (g)', type: 'text', value: formatNumber1(item.p), inputMode: 'decimal' },
+      { name: 'c', label: 'Carbs (g)', type: 'text', value: formatNumber1(item.c), inputMode: 'decimal' },
+      { name: 'f', label: 'Fat (g)', type: 'text', value: formatNumber1(item.f), inputMode: 'decimal' }
     ]
   });
 
   if (!result.confirmed) return;
 
-  item.meal = result.values.meal || 'Snacks';
-  item.name = result.values.name.trim() || 'Quick Entry';
-  item.calories = Math.max(0, Math.round(parseFloat(result.values.calories) || 0));
-  item.p = Math.max(0, Math.round(parseFloat(result.values.p) || 0));
-  item.c = Math.max(0, Math.round(parseFloat(result.values.c) || 0));
-  item.f = Math.max(0, Math.round(parseFloat(result.values.f) || 0));
+  const nextMeal = result.values.meal || 'Snacks';
+  const nextName = result.values.name.trim() || 'Quick Entry';
+  const nextQtyRaw = parseFloat(result.values.quantity);
+  const nextQty = nextQtyRaw > 0 ? round1(nextQtyRaw) : existingQty;
+  const qtyChanged = Math.abs(nextQty - existingQty) > 0.0001;
+
+  item.meal = nextMeal;
+  item.baseName = nextName;
+  item.quantity = nextQty;
+  item.portionLabel = portionLabel;
+  item.basePerUnit = basePerUnit;
+
+  if (qtyChanged) {
+    const scaled = scalePortion(basePerUnit, nextQty);
+    item.calories = scaled.calories;
+    item.p = scaled.p;
+    item.c = scaled.c;
+    item.f = scaled.f;
+  } else {
+    item.calories = Math.max(0, round1(parseFloat(result.values.calories) || 0));
+    item.p = Math.max(0, round1(parseFloat(result.values.p) || 0));
+    item.c = Math.max(0, round1(parseFloat(result.values.c) || 0));
+    item.f = Math.max(0, round1(parseFloat(result.values.f) || 0));
+    // Keep per-unit in sync if macros were manually adjusted without changing quantity
+    item.basePerUnit = {
+      calories: round1((Number(item.calories) || 0) / nextQty),
+      p: round1((Number(item.p) || 0) / nextQty),
+      c: round1((Number(item.c) || 0) / nextQty),
+      f: round1((Number(item.f) || 0) / nextQty)
+    };
+  }
+
+  item.name = `${nextName} (${formatQty(nextQty)} x ${portionLabel})`;
   saveState();
 }
 
+// Append a shallow copy of an entry to the same day's log.
 function duplicateFood(idx) {
   const item = getDayLog(dateInput.value).foods[idx];
   if (!item) return;
@@ -839,15 +1373,14 @@ async function lookupBarcodeProduct(barcode) {
     }
 
     const p = data.product;
-    const n = p.nutriments || {};
-    const item = {
-      name: `${p.product_name || 'Scanned Item'}${p.brands ? ' (' + p.brands + ')' : ''}`,
-      serving: p.serving_size || '100g',
-      calories: Math.round(n['energy-kcal_serving'] || n['energy-kcal_100g'] || 0),
-      p: Math.round(n.proteins_serving || n.proteins_100g || 0),
-      c: Math.round(n.carbohydrates_serving || n.carbohydrates_100g || 0),
-      f: Math.round(n.fat_serving || n.fat_100g || 0)
-    };
+    const item = mapOpenFoodFactsProduct({
+      ...p,
+      product_name: p.product_name || 'Scanned Item'
+    });
+    if (!item) {
+      status.textContent = `Barcode ${barcode} was found, but no usable nutrition measures were available.`;
+      return;
+    }
 
     status.textContent = `Matched UPC ${barcode}:`;
     const row = document.createElement('div');
@@ -860,7 +1393,7 @@ async function lookupBarcodeProduct(barcode) {
     title.appendChild(strong);
     const meta = document.createElement('div');
     meta.className = 'item-meta';
-    meta.textContent = `${item.serving} • ${buildMacroText(item)}`;
+    meta.textContent = formatPortionSummary(item);
     info.append(title, meta);
 
     const actions = document.createElement('div');
@@ -904,7 +1437,7 @@ async function searchRecipeIngredient() {
     return;
   }
 
-  status.textContent = 'Tap + Add to scale and include in recipe:';
+  status.textContent = 'Tap + Add to choose measure and include in recipe:';
   items.slice(0, 10).forEach(item => {
     const row = document.createElement('div');
     row.className = 'list-item';
@@ -918,7 +1451,7 @@ async function searchRecipeIngredient() {
 
     const meta = document.createElement('div');
     meta.className = 'item-meta';
-    meta.textContent = `[${item.source}] ${item.serving} • ${item.calories} kcal | P:${item.p}g C:${item.c}g F:${item.f}g`;
+    meta.textContent = `[${item.source}] ${formatPortionSummary(item)}`;
     info.append(title, meta);
 
     row.appendChild(info);
@@ -927,21 +1460,25 @@ async function searchRecipeIngredient() {
   });
 }
 
-// Scale an online food result by servings and append it to the draft recipe
+// Scale an online food result by selected measure and append it to the draft recipe
 async function addOnlineFoodAsIngredient(item) {
-  const qty = await showQuantityModal(
-    'Add Ingredient',
-    `How many servings (${item.serving} each) of ${item.name} are in the full recipe?`,
-    '1'
-  );
-  if (!qty) return;
+  const selection = await showPortionPickerModal({
+    title: 'Add Ingredient',
+    message: `Choose a measure and amount for ${item.name} to include in the full recipe.`,
+    item,
+    confirmText: 'Add',
+    defaultQty: '1'
+  });
+  if (!selection) return;
 
+  const { qty, portion } = selection;
+  const scaled = scalePortion(portion, qty);
   draftIngredients.push({
-    name: `${item.name} (${qty} x ${item.serving})`,
-    cal: Math.round(item.calories * qty),
-    p: Math.round(item.p * qty),
-    c: Math.round(item.c * qty),
-    f: Math.round(item.f * qty)
+    name: `${item.name} (${formatQty(qty)} x ${portion.label})`,
+    cal: scaled.calories,
+    p: scaled.p,
+    c: scaled.c,
+    f: scaled.f
   });
   renderDraftIngredients();
 }
@@ -949,10 +1486,10 @@ async function addOnlineFoodAsIngredient(item) {
 // Add a manually typed ingredient to the draft recipe
 function addIngredientToDraft() {
   const name = document.getElementById('ingName').value.trim();
-  const cal = parseFloat(document.getElementById('ingCal').value) || 0;
-  const p = parseFloat(document.getElementById('ingP').value) || 0;
-  const c = parseFloat(document.getElementById('ingC').value) || 0;
-  const f = parseFloat(document.getElementById('ingF').value) || 0;
+  const cal = round1(parseFloat(document.getElementById('ingCal').value) || 0);
+  const p = round1(parseFloat(document.getElementById('ingP').value) || 0);
+  const c = round1(parseFloat(document.getElementById('ingC').value) || 0);
+  const f = round1(parseFloat(document.getElementById('ingF').value) || 0);
   if (!name) return;
 
   draftIngredients.push({ name, cal, p, c, f });
@@ -975,7 +1512,7 @@ function renderDraftIngredients() {
     cal: acc.cal + cur.cal, p: acc.p + cur.p, c: acc.c + cur.c, f: acc.f + cur.f
   }), { cal: 0, p: 0, c: 0, f: 0 });
 
-  summary.textContent = `Batch Total: ${totals.cal} kcal | P: ${totals.p}g C: ${totals.c}g F: ${totals.f}g`;
+  summary.textContent = `Batch Total: ${formatNumber1(totals.cal)} kcal | P: ${formatNumber1(totals.p)}g C: ${formatNumber1(totals.c)}g F: ${formatNumber1(totals.f)}g`;
   clearElement(div);
 
   draftIngredients.forEach((ing, i) => {
@@ -983,7 +1520,7 @@ function renderDraftIngredients() {
     row.className = 'list-item';
     const meta = document.createElement('span');
     meta.className = 'item-meta';
-    meta.textContent = `${ing.name} — ${ing.cal} kcal (P:${ing.p}g C:${ing.c}g F:${ing.f}g)`;
+    meta.textContent = `${ing.name} — ${formatNumber1(ing.cal)} kcal (P:${formatNumber1(ing.p)}g C:${formatNumber1(ing.c)}g F:${formatNumber1(ing.f)}g)`;
     row.appendChild(meta);
     row.appendChild(createButton('×', 'btn btn-sm btn-danger', () => {
       draftIngredients.splice(i, 1);
@@ -1006,13 +1543,29 @@ async function saveCustomRecipe() {
     cal: acc.cal + cur.cal, p: acc.p + cur.p, c: acc.c + cur.c, f: acc.f + cur.f
   }), { cal: 0, p: 0, c: 0, f: 0 });
 
+  const perServing = {
+    calories: totals.cal / servings,
+    p: totals.p / servings,
+    c: totals.c / servings,
+    f: totals.f / servings
+  };
+  const servingLabel = `1/${formatQty(servings)} recipe`;
   state.customFoods.push({
     name,
-    serving: `1/${servings} recipe`,
-    calories: Math.round(totals.cal / servings),
-    p: Math.round(totals.p / servings),
-    c: Math.round(totals.c / servings),
-    f: Math.round(totals.f / servings),
+    serving: servingLabel,
+    calories: round1(perServing.calories),
+    p: round1(perServing.p),
+    c: round1(perServing.c),
+    f: round1(perServing.f),
+    portions: [normalizePortion({
+      id: makePortionId('custom', servingLabel, null),
+      label: servingLabel,
+      calories: perServing.calories,
+      p: perServing.p,
+      c: perServing.c,
+      f: perServing.f,
+      isDefault: true
+    }, servingLabel)],
     ingredients: draftIngredients.map(i => i.name).join(', ')
   });
 
@@ -1107,10 +1660,10 @@ function renderHistory() {
     cal: a.cal + r.cal, water: a.water + r.water, p: a.p + r.p, c: a.c + r.c, f: a.f + r.f
   }), { cal: 0, water: 0, p: 0, c: 0, f: 0 });
 
-  document.getElementById('histAvgCal').textContent = Math.round(tot.cal / n);
-  document.getElementById('histAvgWater').textContent = `${Math.round(tot.water / n)}`;
-  document.getElementById('histAvgPro').textContent = `${Math.round(tot.p / n)}g`;
-  macroAvgEl.textContent = `Daily Macro Averages (${n} day${n === 1 ? '' : 's'}): P ${Math.round(tot.p / n)}g • C ${Math.round(tot.c / n)}g • F ${Math.round(tot.f / n)}g`;
+  document.getElementById('histAvgCal').textContent = formatNumber1(tot.cal / n);
+  document.getElementById('histAvgWater').textContent = `${formatNumber1(tot.water / n)}`;
+  document.getElementById('histAvgPro').textContent = `${formatNumber1(tot.p / n)}g`;
+  macroAvgEl.textContent = `Daily Macro Averages (${n} day${n === 1 ? '' : 's'}): P ${formatNumber1(tot.p / n)}g • C ${formatNumber1(tot.c / n)}g • F ${formatNumber1(tot.f / n)}g`;
 
   drawCalorieHistoryChart(rows);
 
@@ -1137,7 +1690,7 @@ function renderHistory() {
 
     const meta = document.createElement('div');
     meta.className = 'item-meta';
-    meta.textContent = `P: ${r.p}g • C: ${r.c}g • F: ${r.f}g • Water: ${r.water} oz${r.weight !== undefined ? ` • Weight: ${r.weight} lbs` : ''}`;
+    meta.textContent = `P: ${formatNumber1(r.p)}g • C: ${formatNumber1(r.c)}g • F: ${formatNumber1(r.f)}g • Water: ${formatNumber1(r.water)} oz${r.weight !== undefined ? ` • Weight: ${formatNumber1(r.weight)} lbs` : ''}`;
     left.append(top, meta);
 
     const right = document.createElement('div');
@@ -1145,7 +1698,7 @@ function renderHistory() {
     const kcal = document.createElement('div');
     kcal.style.fontWeight = '700';
     kcal.style.color = 'var(--text)';
-    kcal.textContent = `${r.cal} kcal`;
+    kcal.textContent = `${formatNumber1(r.cal)} kcal`;
     const view = document.createElement('div');
     view.className = 'item-meta';
     view.textContent = 'View →';
@@ -1212,8 +1765,9 @@ function drawCalorieHistoryChart(rows) {
 // =========================================================================
 // 9. WEIGHT TRACKING & GOALS MANAGEMENT
 // =========================================================================
+// Log/replace a weight for the selected date; one entry per date, kept sorted.
 function logWeight() {
-  const w = parseFloat(document.getElementById('weightInput').value);
+  const w = round1(parseFloat(document.getElementById('weightInput').value));
   if (!w || w <= 0) return;
   const d = dateInput.value;
   const existingIdx = state.weights.findIndex(entry => entry.date === d);
@@ -1223,6 +1777,173 @@ function logWeight() {
   document.getElementById('weightInput').value = '';
   saveState();
   drawWeightChart();
+}
+
+// =========================================================================
+// 9b. LOCAL WEIGHT LOG REMINDERS (Notification API + next-open catch-up)
+// =========================================================================
+let weightReminderTimer = null; // setInterval handle for the once-a-minute due check
+
+// Show only the inputs relevant to the selected schedule mode.
+function syncWeightReminderModeUI() {
+  const mode = document.getElementById('weightReminderMode').value;
+  document.getElementById('weightReminderIntervalWrap').classList.toggle('hidden', mode !== 'interval');
+  document.getElementById('weightReminderDaysWrap').classList.toggle('hidden', mode !== 'weekly');
+}
+
+// Mirror saved reminder settings into the form and explain permission status.
+function renderWeightReminderSettings() {
+  const r = state.weightReminder || DEFAULT_STATE.weightReminder;
+  const enabledEl = document.getElementById('weightReminderEnabled');
+  const timeEl = document.getElementById('weightReminderTime');
+  const modeEl = document.getElementById('weightReminderMode');
+  const intervalEl = document.getElementById('weightReminderInterval');
+  if (!enabledEl || !timeEl || !modeEl || !intervalEl) return;
+
+  enabledEl.checked = !!r.enabled;
+  timeEl.value = r.time || '09:00';
+  modeEl.value = r.mode || 'weekly';
+  intervalEl.value = String(r.intervalDays ?? 7);
+  document.querySelectorAll('[data-reminder-day]').forEach(el => {
+    el.checked = Array.isArray(r.days) && r.days.includes(Number(el.dataset.reminderDay));
+  });
+  syncWeightReminderModeUI();
+
+  const statusEl = document.getElementById('weightReminderStatus');
+  if (!('Notification' in window)) {
+    statusEl.textContent = 'This browser does not support local notifications.';
+  } else if (Notification.permission === 'granted') {
+    statusEl.textContent = r.enabled
+      ? 'Reminder enabled. You will be notified while the app is open, or on next launch if you missed it.'
+      : 'Notifications allowed. Enable the reminder above to schedule weight logs.';
+  } else if (Notification.permission === 'denied') {
+    statusEl.textContent = 'Notifications are blocked by this browser. Allow them in site settings to use reminders.';
+  } else {
+    statusEl.textContent = 'Notifications are off. Tap “Enable Notifications” to allow local reminders.';
+  }
+}
+
+// Ask for local notification permission; granting it enables the reminder
+// and immediately shows a test notification.
+async function requestWeightReminderPermission() {
+  if (!('Notification' in window)) {
+    await showAlert('This browser does not support local notifications.', 'Notifications Unavailable');
+    return;
+  }
+  let permission = Notification.permission;
+  if (permission === 'default') {
+    try {
+      permission = await Notification.requestPermission();
+    } catch {
+      permission = 'denied';
+    }
+  }
+  if (permission === 'granted') {
+    state.weightReminder.enabled = true;
+    saveState();
+    await showWeightReminderNotification(true);
+  } else {
+    await showAlert('Notification permission was not granted. Reminders cannot be shown.', 'Notifications Blocked');
+  }
+  renderWeightReminderSettings();
+}
+
+// Persist form values, re-render the panel, and re-evaluate whether a
+// reminder is due now (e.g. after changing time or enabling the schedule).
+function saveWeightReminderSettings() {
+  const enabledEl = document.getElementById('weightReminderEnabled');
+  const timeEl = document.getElementById('weightReminderTime');
+  const modeEl = document.getElementById('weightReminderMode');
+  const intervalEl = document.getElementById('weightReminderInterval');
+  if (!enabledEl || !timeEl || !modeEl || !intervalEl) return;
+
+  const intervalDays = Math.round(parseFloat(intervalEl.value));
+  state.weightReminder = {
+    ...state.weightReminder,
+    enabled: enabledEl.checked,
+    time: /^\d{2}:\d{2}$/.test(timeEl.value) ? timeEl.value : '09:00',
+    mode: ['daily', 'weekly', 'interval'].includes(modeEl.value) ? modeEl.value : 'weekly',
+    days: [...document.querySelectorAll('[data-reminder-day]')]
+      .filter(el => el.checked)
+      .map(el => Number(el.dataset.reminderDay)),
+    intervalDays: intervalDays > 0 ? intervalDays : 7
+  };
+  saveState();
+  renderWeightReminderSettings();
+  checkWeightReminder();
+}
+
+// Schedule check for "today" only. Interval mode measures elapsed time from
+// `lastSentDate`; weekly uses weekday numbers and daily is always true.
+function isWeightReminderDueToday(now = new Date()) {
+  const r = state.weightReminder || DEFAULT_STATE.weightReminder;
+  if (!r.enabled) return false;
+  if (r.mode === 'daily') return true;
+  if (r.mode === 'weekly') return Array.isArray(r.days) && r.days.includes(now.getDay());
+  if (r.mode === 'interval') {
+    const intervalDays = Number(r.intervalDays) || 7;
+    const last = r.lastSentDate ? new Date(`${r.lastSentDate}T00:00:00`) : null;
+    return !last || (now - last) >= intervalDays * 24 * 60 * 60 * 1000;
+  }
+  return false;
+}
+
+// Display a local notification via the service worker when available, else
+// the Notification constructor. `test` only changes the message body; it does
+// not mark a reminder as sent.
+async function showWeightReminderNotification(test = false) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+  const title = 'Log your weight';
+  const body = test
+    ? 'NutriTrack reminder test was successful.'
+    : 'Take a moment to record today’s weight in NutriTrack.';
+  const options = { body, tag: 'nutritrack-weight-reminder', icon: './icon.svg' };
+
+  try {
+    const registration = navigator.serviceWorker ? await navigator.serviceWorker.getRegistration() : null;
+    if (registration?.showNotification) await registration.showNotification(title, options);
+    else new Notification(title, options);
+    return true;
+  } catch {
+    try {
+      new Notification(title, options);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+// One catch-up pass: due today, not already sent today, and the configured
+// time has passed. `lastSentDate` is written only after a successful show.
+async function checkWeightReminder() {
+  const r = state.weightReminder || DEFAULT_STATE.weightReminder;
+  if (!r.enabled || !isWeightReminderDueToday()) return;
+  const today = getLocalDateString();
+  if (r.lastSentDate === today) return;
+  const dueMinutes = (() => {
+    const [hh, mm] = String(r.time || '09:00').split(':').map(Number);
+    return (hh || 0) * 60 + (mm || 0);
+  })();
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  if (nowMinutes < dueMinutes) return;
+
+  const shown = await showWeightReminderNotification(false);
+  if (shown) {
+    r.lastSentDate = today;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+}
+
+// Initialize the reminder UI, check immediately (covers a missed reminder on
+// next open), then poll once a minute while the app is running.
+function startWeightReminderScheduler() {
+  syncWeightReminderModeUI();
+  renderWeightReminderSettings();
+  void checkWeightReminder();
+  if (weightReminderTimer) clearInterval(weightReminderTimer);
+  weightReminderTimer = setInterval(() => { void checkWeightReminder(); }, 60 * 1000);
 }
 
 // Draw weight trend line on HTML5 Canvas
@@ -1267,16 +1988,17 @@ function renderAll() {
   checkBackupReminder();
 
   const day = getDayLog(dateInput.value);
+  // Totals for the selected date across all meals: { cal, p, c, f }.
   const totals = day.foods.reduce((a, f) => ({ cal: a.cal + f.calories, p: a.p + f.p, c: a.c + f.c, f: a.f + f.f }), { cal: 0, p: 0, c: 0, f: 0 });
 
   // Update Daily Summary progress bars and macro readouts
-  document.getElementById('calSummary').textContent = `${totals.cal} / ${state.goals.calories}`;
+  document.getElementById('calSummary').textContent = `${formatNumber1(totals.cal)} / ${formatNumber1(state.goals.calories)}`;
   document.getElementById('calBar').style.width = `${Math.min(100, (totals.cal / state.goals.calories) * 100)}%`;
-  document.getElementById('waterSummary').textContent = `${day.water} / ${state.goals.water}`;
+  document.getElementById('waterSummary').textContent = `${formatNumber1(day.water)} / ${formatNumber1(state.goals.water)}`;
   document.getElementById('waterBar').style.width = `${Math.min(100, (day.water / state.goals.water) * 100)}%`;
-  document.getElementById('macroP').textContent = `${totals.p}g`;
-  document.getElementById('macroC').textContent = `${totals.c}g`;
-  document.getElementById('macroF').textContent = `${totals.f}g`;
+  document.getElementById('macroP').textContent = `${formatNumber1(totals.p)}g`;
+  document.getElementById('macroC').textContent = `${formatNumber1(totals.c)}g`;
+  document.getElementById('macroF').textContent = `${formatNumber1(totals.f)}g`;
 
   // Sync goal inputs, USDA API key input, and last backup timestamp display
   document.getElementById('goalCal').value = state.goals.calories;
@@ -1310,7 +2032,7 @@ function renderAll() {
     title.textContent = meal;
     const kcal = document.createElement('span');
     kcal.className = 'meal-kcal';
-    kcal.textContent = `${mealCal} kcal`;
+    kcal.textContent = `${formatNumber1(mealCal)} kcal`;
     titleWrap.append(title, kcal);
 
     const actions = document.createElement('div');
@@ -1368,7 +2090,8 @@ function renderAll() {
     empty.textContent = 'No custom recipes created yet.';
     customList.appendChild(empty);
   } else {
-    state.customFoods.forEach((cf, idx) => {
+    state.customFoods.forEach((cfRaw, idx) => {
+      const cf = normalizeCustomFood(cfRaw);
       const row = document.createElement('div');
       row.className = 'list-item';
       const info = document.createElement('div');
@@ -1378,7 +2101,7 @@ function renderAll() {
       title.appendChild(strong);
       const meta = document.createElement('div');
       meta.className = 'item-meta';
-      meta.textContent = `${cf.calories} kcal/serving • (${cf.ingredients})`;
+      meta.textContent = `${formatPortionSummary(cf)} • (${cf.ingredients || 'no ingredients listed'})`;
       info.append(title, meta);
 
       const actions = document.createElement('div');
@@ -1402,7 +2125,7 @@ function renderAll() {
     const date = document.createElement('span');
     date.textContent = w.date;
     const weight = document.createElement('strong');
-    weight.textContent = `${w.weight} lbs`;
+    weight.textContent = `${formatNumber1(w.weight)} lbs`;
     row.append(date, weight);
     wHist.appendChild(row);
   });
@@ -1416,6 +2139,7 @@ function renderAll() {
 // Initial render on app startup
 bindStaticEvents();
 renderAll();
+startWeightReminderScheduler();
 
 // =========================================================================
 // 11. SERVICE WORKER REGISTRATION (Offline PWA App Shell Support)
